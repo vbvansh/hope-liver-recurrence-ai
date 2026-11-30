@@ -52,7 +52,7 @@ Each job checks that the previous one succeeded (`SMOKE_DONE`, `PREPROCESS_DONE`
 | Item | Value |
 |---|---|
 | **Positive class (fixed team rule, 26 Nov 2026)** | **Lesion level: every lesion numbered in `lesion_instances.nii.gz`, i.e. malignant (class 1) and haemangioma (class 2), as released. Ignore regions (class 3) are neutral: a detection on them is neither a hit nor a false alarm. Patient level: malignant diagnosis vs others (haemangioma patients and controls are negatives).** |
-| Evaluation code and version | HOPE shared scorer `evaluation/scorer.py` 1.0 (2026-11-27); candidates from nnU-Net probabilities with `evaluation/candidates_from_nnunet.py` (lesion probability = malignant + haemangioma; components at 0.5 / 0.2 / 0.05 / 0.01 / 0.002, ≥ 15 voxels, non-overlapping; score = highest probability) |
+| Evaluation code and version | HOPE shared scorer `evaluation/scorer.py` 1.1 (2026-11-30; first scored with 1.0); candidates from nnU-Net probabilities with `evaluation/candidates_from_nnunet.py` (lesion probability = malignant + haemangioma; components at 0.5 / 0.2 / 0.05 / 0.01 / 0.002, ≥ 15 voxels, non-overlapping; score = highest probability; patient score = highest malignant probability inside the candidates) |
 | Lesion matching rule (fixed team rule, 26 Nov 2026) | A candidate hits a lesion when their 3D masks have IoU ≥ 0.1, matched one-to-one (extra candidates on a found lesion are false positives) |
 | FROC points | 1/8, 1/4, 1/2, 1, 2, 4, 8 false positives per case |
 | Size strata | < 20 mm (< 10 mm merged, Plan v2 rule), 20–29 mm, >= 30 mm |
@@ -61,7 +61,7 @@ Each job checks that the previous one succeeded (`SMOKE_DONE`, `PREPROCESS_DONE`
 
 ## 6. Results
 
-Validation, 85 patients, 127 lesions (classes 1 + 2), scorer 1.0, main mode ("unverifiable" rule off). Full tables: `results/summary.md`, `metrics.csv`, `froc.csv`.
+Validation, 85 patients, 127 lesions (classes 1 + 2), scorer 1.1, main mode ("unverifiable" rule off). Full tables: `results/summary.md`, `metrics.csv`, `froc.csv`.
 
 | Metric | Value (95 % bootstrap CI) |
 |---|---|
@@ -69,7 +69,9 @@ Validation, 85 patients, 127 lesions (classes 1 + 2), scorer 1.0, main mode ("un
 | Sensitivity < 20 mm at 0.5 / 1 / 2 FP per case | 0.767 (0.606–0.950) / 0.767 (0.606–0.950) / 0.800 (0.630–0.958) |
 | FROC mean, all lesions | 0.872 (0.809–0.937) |
 | AP, all lesions | 0.864 (0.800–0.930) |
-| Patient AUROC | 0.723 (0.563–0.868): **not meaningful as defined, see section 7** |
+| Patient AUROC (malignancy score) | 0.994 (0.981–1.000) |
+| At confidence ≥ 0.5: recall / precision / F1 | 0.882 (0.821–0.944) / 0.651 (0.543–0.757) / 0.749 (0.667–0.823); 0.71 false positives per case |
+| Dice at ≥ 0.5 (mean over the 76 cases with lesions / pooled / found lesions) | 0.788 (0.757–0.817) / 0.888 / 0.765 |
 
 | Lesion size | Lesions | Sensitivity at 1/8 FP | at 1 FP | at 8 FP | FROC mean |
 |---|---|---|---|---|---|
@@ -81,11 +83,11 @@ Candidates (all thresholds together): 113 hits, 283 false positives, 1 duplicate
 
 ## 7. What we learned
 
-nnU-Net ResEnc M is a strong reference: about 9 in 10 lesions ≥ 20 mm are found at 1 false positive per case, and 3 in 4 lesions of 10–19 mm. The small-lesion number rests on only 30 lesions, so its confidence interval is wide (0.59–0.92); a new method needs a clear gain to show a difference on validation. **Patient AUROC (0.723) measures the wrong thing as defined:** a patient's score is its highest candidate score, and candidates use the malignant + haemangioma probability, so haemangioma patients (negatives at patient level) score as high as cancer patients. Checked on the per-patient scores: malignant vs controls 0.988, malignant vs haemangioma patients 0.485 (chance). Not comparable with the team report's nnU-Net numbers (different evaluation set and grid). Keep as the baseline.
+nnU-Net ResEnc M is a strong reference: about 9 in 10 lesions ≥ 20 mm are found at 1 false positive per case, and 3 in 4 lesions of 10–19 mm. The small-lesion number rests on only 30 lesions, so its confidence interval is wide (0.59–0.92); a new method needs a clear gain to show a difference on validation. **Patient AUROC:** with scorer 1.0 it was 0.723, because the patient score was the highest candidate score (malignant + haemangioma probability), so haemangioma patients scored as cancer (malignant vs haemangioma 0.485). Scorer 1.1 uses the malignant probability: 0.994 (vs haemangioma 1.0, vs controls 0.988). **Cross-check:** the teammate's report (21 Nov, section 4.2) scores his nnU-Net on the same 85 patients with the same lesion counts (30 / 20 / 77 / 127): FROC mean < 20 mm 0.724, 20–29 0.843, ≥ 30 0.896, all 0.847, AP 0.843, patient AUROC 0.986 (his rules differ slightly: candidates must touch the release liver mask; 1 × 1 × 2 mm grid). Ours is close and slightly higher. The best-F1 threshold on validation is 0.988 (F1 0.863): this model's scores crowd near 1. Keep as the baseline.
 
 ## 8. Next step
 
-Proposed (data lead's decision; scorer change = new version + re-score): patient score from the malignant (class 1) probability only, then re-score EXP-001. Then the small-lesion method experiments, compared with this baseline on the same 85 validation patients.
+Done 30 Nov: scorer 1.1 and re-score. Next: agree the three rule differences with the teammate (liver-mask filter, grid, validation set), study this model's misses (EXP-002), then method experiments compared with this baseline on the same patients.
 
 ## 9. Files
 

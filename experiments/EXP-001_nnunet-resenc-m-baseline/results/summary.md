@@ -1,6 +1,6 @@
 # Scorer results
 
-Scorer 1.0 (2026-11-27) · cases 85 (0 without candidate file) · targets: classes 1,2 · hit: IoU >= 0.1, one-to-one · neutral: ignore regions · bootstrap 1000
+Scorer 1.1 (2026-11-30) · cases 85 (0 without candidate file) · targets: classes 1,2 · hit: IoU >= 0.1, one-to-one · neutral: ignore regions · bootstrap 1000
 
 Candidates: FP 283, FP_duplicate 1, TP 113, neutral 13, unverifiable 289
 
@@ -30,7 +30,20 @@ AP (all lesions): 0.864
 
 AP (all lesions): 0.866
 
-Patient AUROC: 0.723
+Patient AUROC: 0.994 (patient score: patient_scores.csv (the model's malignancy score per case))
+
+## Operating point: candidates with score >= 0.5 (main mode)
+
+| Measure | Value |
+|---|---|
+| Lesions found / all | 112 / 127 |
+| False positives (per case) | 60 (0.706) |
+| Recall / precision / F1 | 0.882 / 0.651 / 0.749 |
+| Recall, lesions < 20 mm (n = 30) | 0.767 |
+| Dice: mean over cases with targets / pooled voxels | 0.788 / 0.888 |
+| Dice: mean over found lesions | 0.765 |
+
+Best-F1 threshold on this set: 0.988 (F1 0.863). Choose a threshold on validation only, then score test and external sets with --threshold set to it.
 
 ## 95 % bootstrap intervals (cases resampled, main mode)
 
@@ -42,4 +55,8 @@ Patient AUROC: 0.723
 | sens_lt20_at_2fp | 0.800 | 0.630–0.958 |
 | froc_mean_all | 0.872 | 0.809–0.937 |
 | ap_all | 0.864 | 0.800–0.930 |
-| patient_auroc | 0.723 | 0.563–0.868 |
+| patient_auroc | 0.994 | 0.981–1.000 |
+| recall_at_thr | 0.882 | 0.821–0.944 |
+| precision_at_thr | 0.651 | 0.543–0.757 |
+| f1_at_thr | 0.749 | 0.667–0.823 |
+| dice_case_mean | 0.788 | 0.757–0.817 |

@@ -50,6 +50,7 @@ This creates the next free ID (`EXP-001`, `EXP-002`, …), the folder with its c
 | `val_froc_mean_lt20` | FROC mean (7 points) for lesions < 20 mm (malignant + haemangioma), validation (all metric columns follow rule 4) |
 | `val_sens_lt20_at_0.5fp`, `_at_1fp`, `_at_2fp` | Sensitivity for lesions < 20 mm at 0.5 / 1 / 2 false positives per case (Plan v2 headline: 0.5 and 1) |
 | `val_froc_mean_all`, `val_ap_all`, `val_patient_auroc` | All lesions FROC mean, average precision, patient-level AUROC |
+| `val_threshold`, `val_recall_at_thr`, `val_precision_at_thr`, `val_f1_at_thr`, `val_dice_case_mean` | Operating point (scorer 1.1): the confidence threshold used (pass mark; frozen on validation before any test) and lesion recall, precision, F1 and Dice (mean over cases with lesions) at that threshold |
 | `test_opened` | Empty, or date + reason when the test / external sets were evaluated |
 | `conclusion`, `card` | One-line take-away; path to the card |
 

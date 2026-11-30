@@ -1,2 +1,2 @@
-val_froc_mean_lt20,val_sens_lt20_at_0.5fp,val_sens_lt20_at_1fp,val_sens_lt20_at_2fp,val_froc_mean_all,val_ap_all,val_patient_auroc
-0.7524,0.7667,0.7667,0.8,0.8718,0.8641,0.7233
+val_froc_mean_lt20,val_sens_lt20_at_0.5fp,val_sens_lt20_at_1fp,val_sens_lt20_at_2fp,val_froc_mean_all,val_ap_all,val_patient_auroc,val_threshold,val_recall_at_thr,val_precision_at_thr,val_f1_at_thr,val_dice_case_mean
+0.7524,0.7667,0.7667,0.8,0.8718,0.8641,0.9944,0.5,0.8819,0.6512,0.7492,0.7882
