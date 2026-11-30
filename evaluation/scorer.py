@@ -20,18 +20,29 @@ Fixed team rules (CLAUDE.md, STANDARD.md "Evaluation convention", PLAN.md decisi
     strata < 10, 10-19, 20-29, >= 30 mm, plus < 20 mm and all.
   * FROC points: 1/8, 1/4, 1/2, 1, 2, 4, 8 false positives per case; sensitivity at a point = the highest sensitivity
     reached with at most that many false positives per case; FROC mean = mean of the 7 points.
-  * Patient level: score = highest candidate score in the case (0 without candidates); positive = malignant
-    diagnosis (diagnoses HH and CN, i.e. haemangioma patients and controls, are negative). Skipped when one class
-    is missing (e.g. external sets, all patients have cancer).
+  * Patient level: positive = malignant diagnosis (diagnoses HH and CN, i.e. haemangioma patients and controls, are
+    negative). Score = the model's malignancy score per case from <pred>/patient_scores.csv (case_id, score) when
+    that file exists (since 1.1: for nnU-Net, the highest malignant-class probability inside its candidates, written
+    by candidates_from_nnunet.py), else the highest candidate score (1.0 behaviour: it also rises for haemangiomas,
+    so it measures "any lesion", not "cancer"). Skipped when one class is missing (e.g. external sets).
+  * Operating point (since 1.1, Plan v2 "validation-frozen operating point"): candidates with score >= --threshold
+    (default 0.5) are the model's answer. Reported: lesions found / false positives / recall / precision / F1 /
+    false positives per case (main mode), recall < 20 mm, and Dice of the answer against the targets with neutral
+    voxels left out: mean over cases with targets, pooled over all voxels, and mean over found lesions
+    (2 IoU / (1 + IoU)). Dice is class-agnostic (targets = --positive classes), like every lesion-level number here.
+    The threshold with the best F1 on the scored set is printed too: choose it on validation only, then pass it
+    with --threshold for test and external sets.
 
 Inputs:  --release <processed/v1 or processed/v2_external> (cases/, lesions.csv, manifest.csv)
          --cases <list of case ids, e.g. processed/v1/splits/val.txt>   (every listed case is scored; a case without
                   a candidate file is an error unless --allow-missing, then it counts as "no candidates")
-         --pred <folder with <case_id>_candidates.nii.gz + scores.csv (case_id, candidate_id, score)>
-Outputs (--out): metrics.csv (one row, the tracker columns), froc.csv, lesions.csv, candidates.csv, summary.md.
-summary.md holds counts only.
+         --pred <folder with <case_id>_candidates.nii.gz + scores.csv (case_id, candidate_id, score)
+                 [+ patient_scores.csv (case_id, score)]>
+Outputs (--out): metrics.csv (one row, the tracker columns), froc.csv, lesions.csv, candidates.csv, summary.md,
+settings.json. summary.md holds counts only.
 
 Usage: python -I evaluation/scorer.py --release <dir> --cases <txt> --pred <dir> --out <dir> [--bootstrap 1000]
+       [--threshold 0.5]
 """
 import argparse
 import csv
@@ -48,7 +59,7 @@ STRATA = ["<10", "10-19", "20-29", ">=30"]
 GROUPS = {"<10": ["<10"], "10-19": ["10-19"], "20-29": ["20-29"], ">=30": [">=30"], "<20": ["<10", "10-19"],
           "all": STRATA + ["unknown"]}
 NEGATIVE_DIAGNOSES = {"HH", "CN"}
-SCORER_VERSION = "1.0 (2026-11-27)"
+SCORER_VERSION = "1.1 (2026-11-30)"
 
 
 def stratum(d):
@@ -123,6 +134,52 @@ def match_case(inst, lab, cand, scores, positive, iou_thr, dataset, unverifiable
     return lesion_rows, cand_rows, sorted(pos_set - set(matched))
 
 
+def dice_stats(inst, lab, cand, scores, pos_ids, positive, thr):
+    """Voxel overlap of the answer at the threshold (candidates with score >= thr) with the target lesions, neutral
+    voxels (ignore regions and non-target classes) left out. Returns (intersection, answer voxels, target voxels)."""
+    neutral = (lab == 3) | np.isin(lab, [c for c in (1, 2) if c not in positive])
+    keep = [c for c, s in scores.items() if s >= thr]
+    pred = np.isin(cand, keep) & ~neutral if keep else np.zeros(cand.shape, bool)
+    truth = np.isin(inst, pos_ids) & ~neutral if pos_ids else np.zeros(inst.shape, bool)
+    return int((pred & truth).sum()), int(pred.sum()), int(truth.sum())
+
+
+def operating_point(case_data, thr):
+    """Main-mode counts at one threshold (candidates with score >= thr) and Dice; see the module docstring."""
+    nan = float("nan")
+    lesions = [l for c in case_data for l in c["lesions"]]
+    n = len(lesions)
+    found = sum(1 for _, sc in lesions if sc is not None and sc >= thr)
+    small = [sc for st, sc in lesions if st in GROUPS["<20"]]
+    fp = sum(1 for c in case_data for s, st in c["cands"] if st not in ("TP", "neutral") and s >= thr)
+    rec = found / n if n else nan
+    prec = found / (found + fp) if found + fp else nan
+    f1 = 2 * rec * prec / (rec + prec) if (rec == rec and prec == prec and rec + prec > 0) else (
+        0.0 if n else nan)
+    hit_dice = [2 * iou / (1 + iou) for c in case_data for s, iou in c.get("hits", []) if s >= thr]
+    dstats = [c["dice"] for c in case_data if "dice" in c]
+    case_dice = [2 * i / (p + t) for i, p, t in dstats if t > 0]
+    pooled = sum(p + t for _, p, t in dstats)
+    return {"threshold": thr, "lesions": n, "found": found, "fp": fp, "recall": rec, "precision": prec, "f1": f1,
+            "fp_per_case": fp / len(case_data) if case_data else nan,
+            "lesions_lt20": len(small),
+            "recall_lt20": sum(1 for sc in small if sc is not None and sc >= thr) / len(small) if small else nan,
+            "dice_case_mean": float(np.mean(case_dice)) if case_dice else nan,
+            "dice_pooled": 2 * sum(i for i, _, _ in dstats) / pooled if pooled else nan,
+            "dice_found_mean": float(np.mean(hit_dice)) if hit_dice else nan}
+
+
+def best_f1_threshold(case_data):
+    """The candidate score with the highest F1 (main mode) on the scored set: for choosing on validation only."""
+    thrs = sorted({s for c in case_data for s, st in c["cands"] if st != "neutral"}, reverse=True)
+    best = (float("nan"), -1.0)
+    for t in thrs:
+        f1 = operating_point(case_data, t)["f1"]
+        if f1 == f1 and f1 > best[1]:
+            best = (t, f1)
+    return best
+
+
 def froc(lesions, cands, n_cases, groups=GROUPS):
     """lesions: list of (stratum, matched_score or None); cands: list of (score, is_fp). Returns dict."""
     out = {}
@@ -170,31 +227,34 @@ def auroc(scores, labels):
     return float((ranks[y].sum() - n1 * (n1 + 1) / 2) / (n1 * n0))
 
 
-def metrics(case_data, groups=GROUPS):
+def metrics(case_data, groups=GROUPS, thr=0.5):
     """case_data: list of dicts with lesions [(stratum, matched score or None)], cands [(score, status)],
-    patient (score, is_positive). Main mode counts 'unverifiable' candidates as false positives; the
-    'unverifiable' mode leaves them out (Plan v2 rule)."""
+    patient (score, is_positive), and for the operating point hits [(score, IoU)] and dice (inter, answer, target).
+    Main mode counts 'unverifiable' candidates as false positives; the 'unverifiable' mode leaves them out
+    (Plan v2 rule)."""
     lesions = [l for c in case_data for l in c["lesions"]]
     res = {}
     for mode, skip in (("main", ("neutral",)), ("unverifiable", ("neutral", "unverifiable"))):
         cands = [(s, st != "TP") for c in case_data for s, st in c["cands"] if st not in skip]
         res[mode] = {"froc": froc(lesions, cands, len(case_data), groups), "ap": average_precision(lesions, cands)}
     res["auroc"] = auroc([c["patient"][0] for c in case_data], [c["patient"][1] for c in case_data])
+    res["op"] = operating_point(case_data, thr)
     return res
 
 
-def bootstrap(case_data, n_boot, seed=0):
+def bootstrap(case_data, n_boot, thr=0.5, seed=0):
     rng = np.random.default_rng(seed)
     keys = []
     vals = []
     for _ in range(n_boot):
         idx = rng.integers(0, len(case_data), len(case_data))
-        m = metrics([case_data[i] for i in idx])
+        m = metrics([case_data[i] for i in idx], thr=thr)
         f = m["main"]["froc"]
+        o = m["op"]
         vals.append([f["<20"]["froc_mean"], f["<20"][0.5], f["<20"][1], f["<20"][2], f["all"]["froc_mean"],
-                     m["main"]["ap"], m["auroc"]])
+                     m["main"]["ap"], m["auroc"], o["recall"], o["precision"], o["f1"], o["dice_case_mean"]])
     keys = ["froc_mean_lt20", "sens_lt20_at_0.5fp", "sens_lt20_at_1fp", "sens_lt20_at_2fp", "froc_mean_all",
-            "ap_all", "patient_auroc"]
+            "ap_all", "patient_auroc", "recall_at_thr", "precision_at_thr", "f1_at_thr", "dice_case_mean"]
     arr = np.array(vals, float)
     return {k: (float(np.nanpercentile(arr[:, j], 2.5)), float(np.nanpercentile(arr[:, j], 97.5)))
             for j, k in enumerate(keys)}
@@ -209,9 +269,12 @@ def main():
     ap.add_argument("--positive", default="1,2", help="lesion classes that are targets (team rule: 1,2)")
     ap.add_argument("--iou", type=float, default=0.1, help="hit threshold (team rule: 0.1)")
     ap.add_argument("--bootstrap", type=int, default=1000)
+    ap.add_argument("--threshold", type=float, default=0.5,
+                    help="operating point: candidates with score >= this are the answer (choose on validation only)")
     ap.add_argument("--allow-missing", action="store_true")
     args = ap.parse_args()
     positive = {int(x) for x in args.positive.split(",")}
+    thr = args.threshold
 
     cases = [l.strip() for l in open(args.cases) if l.strip()]
     size = {}
@@ -230,6 +293,15 @@ def main():
         with open(sp, newline="") as f:
             for r in csv.DictReader(f):
                 scores.setdefault(r["case_id"], {})[int(r["candidate_id"])] = float(r["score"])
+    patient_scores = None
+    pp = os.path.join(args.pred, "patient_scores.csv")
+    if os.path.exists(pp):
+        with open(pp, newline="") as f:
+            patient_scores = {r["case_id"]: float(r["score"]) for r in csv.DictReader(f)}
+        if any(c not in patient_scores for c in cases):
+            sys.exit("patient_scores.csv exists but lacks a listed case")
+    patient_source = ("patient_scores.csv (the model's malignancy score per case)" if patient_scores is not None
+                      else "highest candidate score (no patient_scores.csv; rises for any lesion, incl. haemangioma)")
 
     case_data, lesion_out, cand_out, missing = [], [], [], 0
     for cid in cases:
@@ -257,17 +329,24 @@ def main():
                                "inplane_max_diameter_mm": d, "stratum": st, "matched_score": r["score"]})
         for r in crows:
             cand_out.append({"case_id": cid, **r})
+        pscore = (patient_scores[cid] if patient_scores is not None
+                  else max([r["score"] for r in crows], default=0.0))
         case_data.append({"lesions": ls, "cands": [(r["score"], r["status"]) for r in crows],
-                          "patient": (max([r["score"] for r in crows], default=0.0),
-                                      diag.get(cid, "") not in NEGATIVE_DIAGNOSES)})
+                          "patient": (pscore, diag.get(cid, "") not in NEGATIVE_DIAGNOSES),
+                          "hits": [(r["score"], r["iou"]) for r in crows if r["status"] == "TP"],
+                          "dice": dice_stats(inst, lab, cand, sc, [r["lesion"] for r in lrows], positive, thr)})
 
-    m = metrics(case_data)
-    ci = bootstrap(case_data, args.bootstrap) if args.bootstrap else {}
+    m = metrics(case_data, thr=thr)
+    best_thr, best_f1 = best_f1_threshold(case_data)
+    ci = bootstrap(case_data, args.bootstrap, thr) if args.bootstrap else {}
     os.makedirs(args.out, exist_ok=True)
     f = m["main"]["froc"]
+    o = m["op"]
     row = {"val_froc_mean_lt20": f["<20"]["froc_mean"], "val_sens_lt20_at_0.5fp": f["<20"][0.5],
            "val_sens_lt20_at_1fp": f["<20"][1], "val_sens_lt20_at_2fp": f["<20"][2],
-           "val_froc_mean_all": f["all"]["froc_mean"], "val_ap_all": m["main"]["ap"], "val_patient_auroc": m["auroc"]}
+           "val_froc_mean_all": f["all"]["froc_mean"], "val_ap_all": m["main"]["ap"], "val_patient_auroc": m["auroc"],
+           "val_threshold": thr, "val_recall_at_thr": o["recall"], "val_precision_at_thr": o["precision"],
+           "val_f1_at_thr": o["f1"], "val_dice_case_mean": o["dice_case_mean"]}
     with open(os.path.join(args.out, "metrics.csv"), "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=list(row))
         w.writeheader()
@@ -302,14 +381,28 @@ def main():
             lines.append("| %s | %d | %s | %s |" % (g, r["lesions"], " | ".join(fmt(r[x]) for x in FP_RATES),
                                                     fmt(r["froc_mean"])))
         lines += ["", "AP (all lesions): %s" % ("—" if m[mode]["ap"] != m[mode]["ap"] else "%.3f" % m[mode]["ap"]), ""]
-    lines.append("Patient AUROC: %s" % ("— (one class only)" if m["auroc"] != m["auroc"] else "%.3f" % m["auroc"]))
+    fmt3 = lambda v: "—" if v != v else "%.3f" % v
+    lines.append("Patient AUROC: %s (patient score: %s)" % (
+        "— (one class only)" if m["auroc"] != m["auroc"] else "%.3f" % m["auroc"], patient_source))
+    lines += ["", "## Operating point: candidates with score >= %g (main mode)" % thr, "",
+              "| Measure | Value |", "|---|---|",
+              "| Lesions found / all | %d / %d |" % (o["found"], o["lesions"]),
+              "| False positives (per case) | %d (%s) |" % (o["fp"], fmt3(o["fp_per_case"])),
+              "| Recall / precision / F1 | %s / %s / %s |" % (fmt3(o["recall"]), fmt3(o["precision"]), fmt3(o["f1"])),
+              "| Recall, lesions < 20 mm (n = %d) | %s |" % (o["lesions_lt20"], fmt3(o["recall_lt20"])),
+              "| Dice: mean over cases with targets / pooled voxels | %s / %s |" % (fmt3(o["dice_case_mean"]),
+                                                                              fmt3(o["dice_pooled"])),
+              "| Dice: mean over found lesions | %s |" % fmt3(o["dice_found_mean"]), "",
+              "Best-F1 threshold on this set: %s (F1 %s). Choose a threshold on validation only, then score test and "
+              "external sets with --threshold set to it." % (fmt3(best_thr), fmt3(best_f1))]
     if ci:
         lines += ["", "## 95 % bootstrap intervals (cases resampled, main mode)", "", "| Metric | Value | 95 % CI |",
                   "|---|---|---|"]
         val = {"froc_mean_lt20": row["val_froc_mean_lt20"], "sens_lt20_at_0.5fp": row["val_sens_lt20_at_0.5fp"],
                "sens_lt20_at_1fp": row["val_sens_lt20_at_1fp"], "sens_lt20_at_2fp": row["val_sens_lt20_at_2fp"],
                "froc_mean_all": row["val_froc_mean_all"], "ap_all": row["val_ap_all"],
-               "patient_auroc": row["val_patient_auroc"]}
+               "patient_auroc": row["val_patient_auroc"], "recall_at_thr": o["recall"],
+               "precision_at_thr": o["precision"], "f1_at_thr": o["f1"], "dice_case_mean": o["dice_case_mean"]}
         for k, (lo, hi) in ci.items():
             v = val[k]
             lines.append("| %s | %s | %s |" % (k, "—" if v != v else "%.3f" % v,
@@ -318,6 +411,7 @@ def main():
         fh.write("\n".join(lines) + "\n")
     with open(os.path.join(args.out, "settings.json"), "w") as fh:
         json.dump({"scorer_version": SCORER_VERSION, "positive": sorted(positive), "iou": args.iou,
+                   "threshold": thr, "patient_score": patient_source, "best_f1_threshold": best_thr,
                    "bootstrap": args.bootstrap, "cases": len(cases), "missing_candidate_files": missing}, fh, indent=1)
     print("\n".join(lines))
 

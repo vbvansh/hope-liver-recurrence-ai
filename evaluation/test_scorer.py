@@ -5,7 +5,9 @@ What: builds a tiny fake release (2 cases on a 40^3 grid: an MCT-LTDiag HCC case
 haemangioma and an ignore region; a PLC-CECT control without lesions) plus candidate maps, then checks every
 status (hit, duplicate, near-miss below IoU 0.1, neutral on an ignore region, false positive, unverifiable), the
 FROC points, FROC means, AP and patient AUROC against values worked out by hand, in both modes and with
-targets = malignant only. Also runs the command-line scorer end to end and checks candidates_from_nnunet.
+targets = malignant only; since 1.1 also the operating point (recall / precision / F1 / Dice at 0.5), the best-F1
+threshold and the patient_scores.csv input. Also runs the command-line scorer end to end and checks
+candidates_from_nnunet (candidates, patient score, resume).
 
 Usage: python -I evaluation/test_scorer.py <empty temporary folder>   (prints PASS / raises on failure)
 """
@@ -100,7 +102,10 @@ def case_data(A, B, positive):
         lrows, crows, _ = S.match_case(inst, lab, cand.astype(np.int64), sc, positive, 0.1, ds, True)
         out.append({"lesions": [(S.stratum(size[r["lesion"]]), r["score"] if r["score"] != "" else None) for r in lrows],
                     "cands": [(r["score"], r["status"]) for r in crows],
-                    "patient": (max([r["score"] for r in crows], default=0.0), diag not in S.NEGATIVE_DIAGNOSES)})
+                    "patient": (max([r["score"] for r in crows], default=0.0), diag not in S.NEGATIVE_DIAGNOSES),
+                    "hits": [(r["score"], r["iou"]) for r in crows if r["status"] == "TP"],
+                    "dice": S.dice_stats(inst, lab, cand.astype(np.int64), sc, [r["lesion"] for r in lrows],
+                                         positive, 0.5)})
     return out
 
 
@@ -128,6 +133,19 @@ def main():
     close(m["unverifiable"]["ap"], 0.5 + (2 / 4) * 0.5)
     close(m["auroc"], 1.0)
 
+    # operating point at 0.5 (by hand): found L1 only (L2's hit c7 scores 0.3); false positives c3, c4, c5 (case A)
+    # + c1 (case B) = 4; Dice case A: answer c1 256 + c3 64 + c4 256 + c5 216 = 792 voxels (c2 lies in the ignore
+    # region, left out), targets 512 + 216 = 728, overlap 256 + 256 + 8 = 520 -> 1040 / 1520; case B has no target
+    # (not in the case mean) but its 1000 answer voxels enter the pooled Dice -> 1040 / 2520; found lesion c1 IoU 0.5
+    o = S.metrics(case_data(A, B, {1, 2}), thr=0.5)["op"]
+    assert (o["found"], o["lesions"], o["fp"]) == (1, 2, 4), o
+    close(o["recall"], 0.5); close(o["precision"], 0.2); close(o["f1"], 2 * 0.5 * 0.2 / 0.7)
+    close(o["fp_per_case"], 2.0); close(o["recall_lt20"], 0.5)
+    close(o["dice_case_mean"], 1040 / 1520); close(o["dice_pooled"], 1040 / 2520); close(o["dice_found_mean"], 2 / 3)
+    # best F1 over the candidate scores (neutral c2 left out): 0.9 -> recall 0.5, precision 1 -> F1 2/3
+    bt, bf = S.best_f1_threshold(case_data(A, B, {1, 2}))
+    close(bt, 0.9); close(bf, 2 / 3)
+
     # targets = malignant only: the haemangioma and its candidate become neutral
     m1 = S.metrics(case_data(A, B, {1}))
     assert m1["main"]["froc"]["all"]["lesions"] == 1
@@ -146,6 +164,20 @@ def main():
     with open(os.path.join(out, "metrics.csv")) as fh:
         row = next(csv.DictReader(fh))
     close(float(row["val_froc_mean_all"]), round(5 / 7, 4)); close(float(row["val_patient_auroc"]), 1.0)
+    close(float(row["val_f1_at_thr"]), round(2 * 0.5 * 0.2 / 0.7, 4)); close(float(row["val_dice_case_mean"]),
+                                                                          round(1040 / 1520, 4))
+    import json
+    assert json.load(open(os.path.join(out, "settings.json")))["patient_score"].startswith("highest candidate")
+    # with the model's own patient scores (case A 0.2 < control 0.4) the AUROC must follow them: 0.0
+    with open(os.path.join(pred, "patient_scores.csv"), "w", newline="") as fh:
+        fh.write("case_id,score\nMCT-LTDiag_A,0.2\nPLC-CECT_B,0.4\n")
+    out2 = os.path.join(tmp, "out2")
+    r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "scorer.py"), "--release", rel, "--cases",
+                        os.path.join(tmp, "cases.txt"), "--pred", pred, "--out", out2, "--bootstrap", "20"],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    with open(os.path.join(out2, "metrics.csv")) as fh:
+        close(float(next(csv.DictReader(fh))["val_patient_auroc"]), 0.0)
 
     # candidate converter: core 0.9 with a 0.05 halo (nested -> one candidate), a 0.03 blob, a tiny 5-voxel blob
     prob = np.zeros((N, N, N), np.float32)
@@ -155,8 +187,31 @@ def main():
     cmap, rows = C.candidates(prob, [0.5, 0.2, 0.05, 0.01, 0.002], 15)
     assert [(k, round(s, 2), lev, nv) for k, s, lev, nv in rows] == [(1, 0.9, 0.5, 27), (2, 0.03, 0.01, 32)], rows
     assert cmap.max() == 2 and (cmap == 1).sum() == 27
+    # patient score: highest malignant probability inside candidates only (the 0.99 voxel is in no candidate)
+    p1 = np.zeros((N, N, N), np.float32)
+    p1[7, 7, 7] = 0.7; p1[35, 35, 30] = 0.99
+    close(C.patient_score(p1, cmap), 0.7)
+    close(C.patient_score(p1, np.zeros_like(cmap)), 0.0)
+    # converter end to end on one case, then the resume path that adds only missing patient scores
+    npz = os.path.join(tmp, "npz")
+    os.makedirs(npz)
+    probs = np.stack([1 - prob, prob * 0.5, prob * 0.5]).astype(np.float32)   # malignant = half the lesion prob
+    np.savez_compressed(os.path.join(npz, "MCT-LTDiag_A.npz"), probabilities=probs)
+    cand_dir = os.path.join(tmp, "cand")
+    conv = [sys.executable, "-I", os.path.join(HERE, "candidates_from_nnunet.py"), "--npz-dir", npz, "--release", rel,
+            "--out", cand_dir]
+    r = subprocess.run(conv, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    with open(os.path.join(cand_dir, "patient_scores.csv")) as fh:
+        close(float(next(csv.DictReader(fh))["score"]), 0.45)                  # 0.9 * 0.5 in the core
+    os.remove(os.path.join(cand_dir, "patient_scores.csv"))
+    r = subprocess.run(conv, capture_output=True, text=True)
+    assert r.returncode == 0 and "for 0 new cases, patient scores for 1" in r.stdout, (r.stdout, r.stderr)
+    with open(os.path.join(cand_dir, "scores.csv")) as fh:
+        assert len(list(csv.DictReader(fh))) == 2                               # candidates not written twice
     print("PASS: scorer statuses, FROC points and means (both modes), AP, AUROC, malignant-only targets, "
-          "command line, candidate converter")
+          "operating point (recall / precision / F1 / Dice), best-F1 threshold, patient_scores.csv, command line, "
+          "candidate converter (candidates, patient score, resume)")
 
 
 if __name__ == "__main__":
