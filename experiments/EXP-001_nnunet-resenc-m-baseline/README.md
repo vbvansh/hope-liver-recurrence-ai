@@ -4,14 +4,14 @@
 |---|---|
 | ID | EXP-001 |
 | Owner | data-lead |
-| Status | planned <!-- planned / running / done / failed / abandoned --> |
-| Started / finished | 2026-11-27 / – |
+| Status | done <!-- planned / running / done / failed / abandoned --> |
+| Started / finished | 2026-11-27 / 2026-11-28 |
 | Parent experiment | none (first experiment; the reference for every later gain) |
 | Data | Release v1.1 (843 patients, split 588 / 85 / 170), 1 × 1 × 1 mm grid as released (no resampling) |
 | Phases used | NC, AP, PVP, DP as 4 input channels; a phase missing in the release (3 train/val, 2 test cases) = all-zero image (team default, PLAN.md open item 6) |
 | Split evaluated | validation (85 cases); the internal test set (170) stays closed |
-| Code commit | <!-- fill in when the training job starts: git rev-parse --short HEAD --> |
-| Job IDs | <!-- smoke test, preprocessing, training, scoring --> |
+| Code commit | d277d87 (scorer 1.0: 30e1952) |
+| Job IDs | recorded in the data lead's local log (job IDs are kept out of this public repository) |
 
 ## 1. Question and hypothesis
 
@@ -26,14 +26,14 @@ None: first experiment. Settings follow nnU-Net's current recommendation (residu
 | Item | Value |
 |---|---|
 | Model / architecture | nnU-Net v2.8.1, `nnUNetPlannerResEncM` → plans `nnUNetResEncUNetMPlans`, configuration `3d_fullres`, trainer `nnUNetTrainer` (defaults) |
-| Input (phases, patch size, grid) | 4 channels (NC, AP, PVP, DP, each "CT" normalisation); patch size planned by nnU-Net (see plans file after preprocessing); release 1 mm grid |
+| Input (phases, patch size, grid) | 4 channels (NC, AP, PVP, DP, each "CT" normalisation); patch 112 × 128 × 160 voxels (1 mm), **batch size 2**, planned by nnU-Net; release 1 mm grid; network: residual-encoder U-Net, 6 stages, 32–320 features |
 | Labels | 0 background, 1 malignant, 2 haemangioma, 3 = nnU-Net ignore label (not trained on) |
 | Loss | nnU-Net default (Dice + cross entropy, deep supervision) |
 | Sampling / augmentation | nnU-Net default |
 | Training | nnU-Net default: 1,000 epochs × 250 iterations; fold 0 = the official split (`splits_final.json`: train 588, val 85) |
 | Seeds | nnU-Net default (single run) |
-| Hardware and time | 1 GPU (A6000, 48 GB), host RAM 48 GB, 8 data-augmentation workers, `torch.compile` off (old compiler toolchain on the cluster); ~1.5–3 days |
-| Data on disk | raw = links to the release (`processed/nnunet/nnUNet_raw/Dataset501_HOPELiverV11`, made by `data_pipeline/export/nnunet_export.py`); preprocessed ≈ 34–40 GB (`processed/nnunet/nnUNet_preprocessed`) |
+| Hardware and time | 1 GPU (A6000, 48 GB), host RAM 48 GB, 8 data-augmentation workers, `torch.compile` off (old compiler toolchain on the cluster); training 23.5 h (about 80 s per epoch) + validation of 85 cases with test-time mirroring; mixed precision |
+| Data on disk | raw = links to the release (`processed/nnunet/nnUNet_raw/Dataset501_HOPELiverV11`, made by `data_pipeline/export/nnunet_export.py`); preprocessed 30 GB (`processed/nnunet/nnUNet_preprocessed`, data in `nnUNetPlans_3d_fullres/`) |
 
 ## 4. How to run
 
@@ -61,23 +61,31 @@ Each job checks that the previous one succeeded (`SMOKE_DONE`, `PREPROCESS_DONE`
 
 ## 6. Results
 
-<!-- Filled in by the scoring job: results/summary.md, metrics.csv, froc.csv. Copy the main numbers into ../tracker.csv. -->
+Validation, 85 patients, 127 lesions (classes 1 + 2), scorer 1.0, main mode ("unverifiable" rule off). Full tables: `results/summary.md`, `metrics.csv`, `froc.csv`.
 
-| Metric | Value |
+| Metric | Value (95 % bootstrap CI) |
 |---|---|
-| FROC mean, lesions < 20 mm | |
-| Sensitivity < 20 mm at 0.5 / 1 / 2 FP per case | |
-| FROC mean, all lesions | |
-| AP, all lesions | |
-| Patient AUROC | |
+| FROC mean, lesions < 20 mm (30 lesions, all 10–19 mm) | **0.752** (0.594–0.924) |
+| Sensitivity < 20 mm at 0.5 / 1 / 2 FP per case | 0.767 (0.606–0.950) / 0.767 (0.606–0.950) / 0.800 (0.630–0.958) |
+| FROC mean, all lesions | 0.872 (0.809–0.937) |
+| AP, all lesions | 0.864 (0.800–0.930) |
+| Patient AUROC | 0.723 (0.563–0.868): **not meaningful as defined, see section 7** |
+
+| Lesion size | Lesions | Sensitivity at 1/8 FP | at 1 FP | at 8 FP | FROC mean |
+|---|---|---|---|---|---|
+| 10–19 mm | 30 | 0.600 | 0.767 | 0.800 | 0.752 |
+| 20–29 mm | 20 | 0.800 | 0.900 | 0.900 | 0.886 |
+| ≥ 30 mm | 77 | 0.883 | 0.922 | 0.922 | 0.915 |
+
+Candidates (all thresholds together): 113 hits, 283 false positives, 1 duplicate, 289 "unverifiable" (unmatched < 10 mm on MCT-LTDiag; false positives in the main mode), 13 neutral (on ignore regions). 14 of the 127 lesions are never found (6 < 20 mm, 2 of 20–29 mm, 6 ≥ 30 mm). With the "unverifiable" rule on: FROC mean < 20 mm 0.767, all lesions 0.877, AP 0.866.
 
 ## 7. What we learned
 
-<!-- One paragraph: keep / drop / change, and why. -->
+nnU-Net ResEnc M is a strong reference: about 9 in 10 lesions ≥ 20 mm are found at 1 false positive per case, and 3 in 4 lesions of 10–19 mm. The small-lesion number rests on only 30 lesions, so its confidence interval is wide (0.59–0.92); a new method needs a clear gain to show a difference on validation. **Patient AUROC (0.723) measures the wrong thing as defined:** a patient's score is its highest candidate score, and candidates use the malignant + haemangioma probability, so haemangioma patients (negatives at patient level) score as high as cancer patients. Checked on the per-patient scores: malignant vs controls 0.988, malignant vs haemangioma patients 0.485 (chance). Not comparable with the team report's nnU-Net numbers (different evaluation set and grid). Keep as the baseline.
 
 ## 8. Next step
 
-<!-- e.g. compare with the team's earlier nnU-Net numbers; PVP-only run; the small-lesion method. -->
+Proposed (data lead's decision; scorer change = new version + re-score): patient score from the malignant (class 1) probability only, then re-score EXP-001. Then the small-lesion method experiments, compared with this baseline on the same 85 validation patients.
 
 ## 9. Files
 

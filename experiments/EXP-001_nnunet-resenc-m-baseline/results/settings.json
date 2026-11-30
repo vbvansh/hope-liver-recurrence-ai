@@ -1,0 +1,11 @@
+{
+ "scorer_version": "1.0 (2026-11-27)",
+ "positive": [
+  1,
+  2
+ ],
+ "iou": 0.1,
+ "bootstrap": 1000,
+ "cases": 85,
+ "missing_candidate_files": 0
+}

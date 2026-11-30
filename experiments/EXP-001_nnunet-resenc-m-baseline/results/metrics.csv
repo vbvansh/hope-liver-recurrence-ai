@@ -1,0 +1,2 @@
+val_froc_mean_lt20,val_sens_lt20_at_0.5fp,val_sens_lt20_at_1fp,val_sens_lt20_at_2fp,val_froc_mean_all,val_ap_all,val_patient_auroc
+0.7524,0.7667,0.7667,0.8,0.8718,0.8641,0.7233
