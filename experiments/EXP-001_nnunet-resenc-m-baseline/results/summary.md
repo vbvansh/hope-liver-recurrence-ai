@@ -1,6 +1,6 @@
 # Scorer results
 
-Scorer 1.1 (2026-11-30) · cases 85 (0 without candidate file) · targets: classes 1,2 · hit: IoU >= 0.1, one-to-one · neutral: ignore regions · bootstrap 1000
+Scorer 1.2 (2026-11-30) · cases 85 (0 without candidate file) · targets: classes 1,2 · hit: IoU >= 0.1, one-to-one · neutral: ignore regions · bootstrap 1000
 
 Candidates: FP 283, FP_duplicate 1, TP 113, neutral 13, unverifiable 289
 
@@ -32,6 +32,18 @@ AP (all lesions): 0.866
 
 Patient AUROC: 0.994 (patient score: patient_scores.csv (the model's malignancy score per case))
 
+## Patient decision: flagged as cancer when the patient score >= 0.5
+
+| Measure | Value |
+|---|---|
+| Sensitivity (cancer patients flagged) | 1.000 (66 / 66) |
+| Specificity (no-cancer patients not flagged) | 0.684 (13 / 19) |
+
+Patient thresholds suggested by this set (choose one rule on validation only, then use --patient-threshold for test and external sets):
+
+- highest sensitivity + specificity: 0.999 (sensitivity + specificity - 1 = 0.924)
+- best specificity while flagging >= 0.95 of cancer patients: 0.999 (sensitivity 0.955, specificity 0.947)
+
 ## Operating point: candidates with score >= 0.5 (main mode)
 
 | Measure | Value |
@@ -56,6 +68,8 @@ Best-F1 threshold on this set: 0.988 (F1 0.863). Choose a threshold on validatio
 | froc_mean_all | 0.872 | 0.809–0.937 |
 | ap_all | 0.864 | 0.800–0.930 |
 | patient_auroc | 0.994 | 0.981–1.000 |
+| patient_sensitivity | 1.000 | 1.000–1.000 |
+| patient_specificity | 0.684 | 0.474–0.882 |
 | recall_at_thr | 0.882 | 0.821–0.944 |
 | precision_at_thr | 0.651 | 0.543–0.757 |
 | f1_at_thr | 0.749 | 0.667–0.823 |

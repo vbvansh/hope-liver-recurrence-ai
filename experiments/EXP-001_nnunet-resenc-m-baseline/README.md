@@ -61,7 +61,7 @@ Each job checks that the previous one succeeded (`SMOKE_DONE`, `PREPROCESS_DONE`
 
 ## 6. Results
 
-Validation, 85 patients, 127 lesions (classes 1 + 2), scorer 1.1, main mode ("unverifiable" rule off). Full tables: `results/summary.md`, `metrics.csv`, `froc.csv`.
+Validation, 85 patients, 127 lesions (classes 1 + 2), scorer 1.2, main mode ("unverifiable" rule off). Full tables: `results/summary.md`, `metrics.csv`, `froc.csv`.
 
 | Metric | Value (95 % bootstrap CI) |
 |---|---|
@@ -70,6 +70,7 @@ Validation, 85 patients, 127 lesions (classes 1 + 2), scorer 1.1, main mode ("un
 | FROC mean, all lesions | 0.872 (0.809–0.937) |
 | AP, all lesions | 0.864 (0.800–0.930) |
 | Patient AUROC (malignancy score) | 0.994 (0.981–1.000) |
+| Patient decision at 0.5: sensitivity / specificity | 1.000 (66 / 66) / 0.684 (13 / 19); pass marks chosen on validation by the team rules (30 Nov): lesion best F1 = 0.988, patient ≥ 95 % sensitivity = 0.999 (sensitivity 0.955, specificity 0.947) |
 | At confidence ≥ 0.5: recall / precision / F1 | 0.882 (0.821–0.944) / 0.651 (0.543–0.757) / 0.749 (0.667–0.823); 0.71 false positives per case |
 | Dice at ≥ 0.5 (mean over the 76 cases with lesions / pooled / found lesions) | 0.788 (0.757–0.817) / 0.888 / 0.765 |
 
