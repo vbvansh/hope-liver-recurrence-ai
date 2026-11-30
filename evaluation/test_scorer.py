@@ -156,6 +156,7 @@ def main():
     close(pp["sensitivity"], 1.0); close(pp["specificity"], 1.0)
     bp, bj = S.best_patient_threshold(case_data(A, B, {1, 2}))     # 0.5 -> J 0, 0.9 -> J 1
     close(bp, 0.9); close(bj, 1.0)
+    close(S.patient_threshold_for_sensitivity(case_data(A, B, {1, 2}), 0.95), 0.9)   # 0.9 still flags A
 
     # targets = malignant only: the haemangioma and its candidate become neutral
     m1 = S.metrics(case_data(A, B, {1}))
@@ -193,7 +194,9 @@ def main():
     # at the default patient threshold 0.5: A (0.2) not flagged -> sensitivity 0; B (0.4) not flagged -> specificity 1;
     # best patient threshold: 0.2 -> J 1 + 0 - 1 = 0, 0.4 -> J 0 + 0 - 1 = -1 -> 0.2
     close(float(row2["val_patient_sensitivity"]), 0.0); close(float(row2["val_patient_specificity"]), 1.0)
-    close(json.load(open(os.path.join(out2, "settings.json")))["best_patient_threshold"], 0.2)
+    st2 = json.load(open(os.path.join(out2, "settings.json")))
+    close(st2["best_patient_threshold"], 0.2)
+    close(st2["patient_threshold_for_min_sensitivity"], 0.2)   # 0.4 misses A (sensitivity 0); 0.2 flags it
 
     # candidate converter: core 0.9 with a 0.05 halo (nested -> one candidate), a 0.03 blob, a tiny 5-voxel blob
     prob = np.zeros((N, N, N), np.float32)

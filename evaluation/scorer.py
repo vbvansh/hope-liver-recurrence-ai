@@ -28,8 +28,10 @@ Fixed team rules (CLAUDE.md, STANDARD.md "Evaluation convention", PLAN.md decisi
   * Patient decision (since 1.2, Plan v2 headline "patient-level sensitivity and specificity"): a patient is flagged
     as cancer when its patient score >= --patient-threshold (default 0.5). Sensitivity = cancer patients flagged /
     cancer patients; specificity = no-cancer patients not flagged / no-cancer patients. The patient threshold with the
-    best sensitivity + specificity (Youden; ties: higher sensitivity) on the scored set is printed: choose it on
-    validation only, then pass it with --patient-threshold for test and external sets.
+    best sensitivity + specificity (Youden; ties: higher sensitivity) and the highest threshold that still flags at
+    least --min-patient-sensitivity (default 0.95) of the cancer patients (best specificity at that sensitivity) are
+    printed for the scored set: choose one rule and its threshold on validation only, then pass the threshold with
+    --patient-threshold for test and external sets.
   * Operating point (since 1.1, Plan v2 "validation-frozen operating point"): candidates with score >= --threshold
     (default 0.5) are the model's answer. Reported: lesions found / false positives / recall / precision / F1 /
     false positives per case (main mode), recall < 20 mm, and Dice of the answer against the targets with neutral
@@ -209,6 +211,17 @@ def best_patient_threshold(case_data):
     return best[0], best[1]
 
 
+def patient_threshold_for_sensitivity(case_data, min_sens):
+    """Highest patient threshold (= best specificity) that still flags >= min_sens of the cancer patients."""
+    for t in sorted({c["patient"][0] for c in case_data}, reverse=True):
+        p = patient_point(case_data, t)
+        if p["sensitivity"] != p["sensitivity"] or p["specificity"] != p["specificity"]:
+            return float("nan")
+        if p["sensitivity"] >= min_sens - 1e-12:
+            return t
+    return float("nan")
+
+
 def froc(lesions, cands, n_cases, groups=GROUPS):
     """lesions: list of (stratum, matched_score or None); cands: list of (score, is_fp). Returns dict."""
     out = {}
@@ -305,6 +318,8 @@ def main():
                     help="operating point: candidates with score >= this are the answer (choose on validation only)")
     ap.add_argument("--patient-threshold", type=float, default=0.5,
                     help="patient decision: flagged as cancer when the patient score >= this (choose on validation)")
+    ap.add_argument("--min-patient-sensitivity", type=float, default=0.95,
+                    help="for the printed sensitivity-first patient threshold (validation only)")
     ap.add_argument("--allow-missing", action="store_true")
     args = ap.parse_args()
     positive = {int(x) for x in args.positive.split(",")}
@@ -374,6 +389,8 @@ def main():
     m = metrics(case_data, thr=thr, pthr=pthr)
     best_thr, best_f1 = best_f1_threshold(case_data)
     best_pthr, best_j = best_patient_threshold(case_data)
+    sens_pthr = patient_threshold_for_sensitivity(case_data, args.min_patient_sensitivity)
+    sp = patient_point(case_data, sens_pthr) if sens_pthr == sens_pthr else None
     ci = bootstrap(case_data, args.bootstrap, thr, pthr) if args.bootstrap else {}
     os.makedirs(args.out, exist_ok=True)
     f = m["main"]["froc"]
@@ -428,9 +445,14 @@ def main():
                                                                       pp["positives"]),
               "| Specificity (no-cancer patients not flagged) | %s (%d / %d) |" % (
                   fmt3(pp["specificity"]), pp["cleared_negatives"], pp["negatives"]), "",
-              "Best patient threshold on this set (highest sensitivity + specificity): %s (sensitivity + specificity "
-              "- 1 = %s). Choose it on validation only, then use --patient-threshold for test and external sets." % (
-                  fmt3(best_pthr), fmt3(best_j))]
+              "Patient thresholds suggested by this set (choose one rule on validation only, then use "
+              "--patient-threshold for test and external sets):", "",
+              "- highest sensitivity + specificity: %s (sensitivity + specificity - 1 = %s)" % (fmt3(best_pthr),
+                                                                                              fmt3(best_j)),
+              "- best specificity while flagging >= %g of cancer patients: %s%s" % (
+                  args.min_patient_sensitivity, fmt3(sens_pthr),
+                  " (sensitivity %s, specificity %s)" % (fmt3(sp["sensitivity"]), fmt3(sp["specificity"])) if sp
+                  else "")]
     lines += ["", "## Operating point: candidates with score >= %g (main mode)" % thr, "",
               "| Measure | Value |", "|---|---|",
               "| Lesions found / all | %d / %d |" % (o["found"], o["lesions"]),
@@ -461,6 +483,8 @@ def main():
         json.dump({"scorer_version": SCORER_VERSION, "positive": sorted(positive), "iou": args.iou,
                    "threshold": thr, "patient_score": patient_source, "best_f1_threshold": best_thr,
                    "patient_threshold": pthr, "best_patient_threshold": best_pthr,
+                   "min_patient_sensitivity": args.min_patient_sensitivity,
+                   "patient_threshold_for_min_sensitivity": sens_pthr,
                    "bootstrap": args.bootstrap, "cases": len(cases), "missing_candidate_files": missing}, fh, indent=1)
     print("\n".join(lines))
 
