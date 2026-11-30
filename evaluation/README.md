@@ -19,6 +19,7 @@ A model only draws candidate blobs with confidence scores. The scorer marks them
 | Neutral | Ignore regions (class 3): a candidate on them is neither a hit nor a false positive |
 | Hit | Candidate and lesion masks overlap with **IoU ≥ 0.1**, matched **one-to-one** (greedy, highest score first); a candidate that only overlaps an already-found lesion is a false positive |
 | Patient level | Positive = malignant diagnosis (haemangioma patients and controls negative). Score = the model's malignancy score per case from `patient_scores.csv` in the prediction folder (nnU-Net: highest malignant-class probability inside its candidates); without that file, the highest candidate score (1.0 behaviour, which also rises for haemangiomas) |
+| Patient decision (since 1.2) | A patient is flagged as cancer when its patient score ≥ `--patient-threshold` (default 0.5): **sensitivity** = cancer patients flagged / cancer patients, **specificity** = no-cancer patients (haemangioma, controls) not flagged / no-cancer patients (Plan v2 headline). The threshold with the best sensitivity + specificity on the scored set is printed: **choose it on validation only**, then score test / external sets with it |
 | Operating point (since 1.1) | Candidates with score ≥ `--threshold` (default 0.5) = the model's answer: lesions found, false positives (per case), recall, precision, F1, recall < 20 mm, Dice (class-agnostic, ignore voxels left out: mean over cases with lesions, pooled, mean over found lesions). The best-F1 threshold of the scored set is printed: **choose the threshold on validation only**, then score test / external sets with `--threshold` set to it (Plan v2 "validation-frozen operating point") |
 | FROC points | 1/8, 1/4, 1/2, 1, 2, 4, 8 false positives per case; FROC mean = mean of the 7 |
 | Size strata | In-plane max diameter from `lesions.csv`: < 10, 10–19, 20–29, ≥ 30 mm; plus < 20 mm and all |
@@ -34,7 +35,7 @@ A model only draws candidate blobs with confidence scores. The scorer marks them
 
 | File | What |
 |---|---|
-| `scorer.py` | The scorer (version 1.1, 2026-11-30; 1.0 of 2026-11-27 lacked the patient score file and the operating point) |
+| `scorer.py` | The scorer (version 1.2, 2026-11-30; 1.1 lacked patient sensitivity / specificity, 1.0 also the patient score file and the operating point) |
 | `candidates_from_nnunet.py` | nnU-Net probability maps (`--npz`) → candidate maps + `scores.csv` + `patient_scores.csv` |
 | `test_scorer.py` | Tests on made-up cases with hand-computed answers (statuses, FROC points and means in both modes, AP, AUROC, malignant-only targets, command line, candidate converter) |
 
@@ -56,4 +57,5 @@ Outputs: `metrics.csv` (one row = the tracker columns), `froc.csv`, `summary.md`
 
 - 2026-11-27: written; all tests pass on made-up cases.
 - 2026-11-30: version 1.1 (patient score from the malignant probability, operating point with recall / precision / F1 / Dice, best-F1 threshold); tests extended, all pass. Reason: EXP-001's patient AUROC (0.723) mixed up haemangioma patients with cancer patients (malignant vs controls 0.988, vs haemangioma 0.485).
+- 2026-11-30: version 1.2 adds patient sensitivity / specificity at `--patient-threshold` and the best patient threshold (Plan v2 headline; EXP-001 showed AUROC 0.994 with specificity 13 / 19 at 0.5); tests extended, all pass.
 - Next check: reproduce one number of the team's detector report from its saved predictions (e.g. nnU-Net, test, < 20 mm at 2 false positives per case = 0.713, with the same rules), once they are shared.

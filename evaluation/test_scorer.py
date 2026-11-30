@@ -6,7 +6,8 @@ haemangioma and an ignore region; a PLC-CECT control without lesions) plus candi
 status (hit, duplicate, near-miss below IoU 0.1, neutral on an ignore region, false positive, unverifiable), the
 FROC points, FROC means, AP and patient AUROC against values worked out by hand, in both modes and with
 targets = malignant only; since 1.1 also the operating point (recall / precision / F1 / Dice at 0.5), the best-F1
-threshold and the patient_scores.csv input. Also runs the command-line scorer end to end and checks
+threshold and the patient_scores.csv input; since 1.2 patient sensitivity / specificity and the best patient
+threshold. Also runs the command-line scorer end to end and checks
 candidates_from_nnunet (candidates, patient score, resume).
 
 Usage: python -I evaluation/test_scorer.py <empty temporary folder>   (prints PASS / raises on failure)
@@ -146,6 +147,16 @@ def main():
     bt, bf = S.best_f1_threshold(case_data(A, B, {1, 2}))
     close(bt, 0.9); close(bf, 2 / 3)
 
+    # patient decision (1.2): patient scores without patient_scores.csv = highest candidate score: A (cancer) 0.9,
+    # B (control) 0.5. At 0.5 both are flagged -> sensitivity 1, specificity 0; at 0.6 only A -> 1 and 1.
+    pp = S.metrics(case_data(A, B, {1, 2}), thr=0.5, pthr=0.5)["patient"]
+    assert (pp["positives"], pp["negatives"], pp["flagged_positives"], pp["cleared_negatives"]) == (1, 1, 1, 0), pp
+    close(pp["sensitivity"], 1.0); close(pp["specificity"], 0.0)
+    pp = S.metrics(case_data(A, B, {1, 2}), thr=0.5, pthr=0.6)["patient"]
+    close(pp["sensitivity"], 1.0); close(pp["specificity"], 1.0)
+    bp, bj = S.best_patient_threshold(case_data(A, B, {1, 2}))     # 0.5 -> J 0, 0.9 -> J 1
+    close(bp, 0.9); close(bj, 1.0)
+
     # targets = malignant only: the haemangioma and its candidate become neutral
     m1 = S.metrics(case_data(A, B, {1}))
     assert m1["main"]["froc"]["all"]["lesions"] == 1
@@ -177,7 +188,12 @@ def main():
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     with open(os.path.join(out2, "metrics.csv")) as fh:
-        close(float(next(csv.DictReader(fh))["val_patient_auroc"]), 0.0)
+        row2 = next(csv.DictReader(fh))
+    close(float(row2["val_patient_auroc"]), 0.0)
+    # at the default patient threshold 0.5: A (0.2) not flagged -> sensitivity 0; B (0.4) not flagged -> specificity 1;
+    # best patient threshold: 0.2 -> J 1 + 0 - 1 = 0, 0.4 -> J 0 + 0 - 1 = -1 -> 0.2
+    close(float(row2["val_patient_sensitivity"]), 0.0); close(float(row2["val_patient_specificity"]), 1.0)
+    close(json.load(open(os.path.join(out2, "settings.json")))["best_patient_threshold"], 0.2)
 
     # candidate converter: core 0.9 with a 0.05 halo (nested -> one candidate), a 0.03 blob, a tiny 5-voxel blob
     prob = np.zeros((N, N, N), np.float32)
@@ -210,7 +226,8 @@ def main():
     with open(os.path.join(cand_dir, "scores.csv")) as fh:
         assert len(list(csv.DictReader(fh))) == 2                               # candidates not written twice
     print("PASS: scorer statuses, FROC points and means (both modes), AP, AUROC, malignant-only targets, "
-          "operating point (recall / precision / F1 / Dice), best-F1 threshold, patient_scores.csv, command line, "
+          "operating point (recall / precision / F1 / Dice), best-F1 threshold, patient_scores.csv, patient "
+          "sensitivity / specificity and best patient threshold, command line, "
           "candidate converter (candidates, patient score, resume)")
 
 
