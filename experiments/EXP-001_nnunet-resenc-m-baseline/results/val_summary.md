@@ -32,28 +32,28 @@ AP (all lesions): 0.866
 
 Patient AUROC: 0.994 (patient score: patient_scores.csv (the model's malignancy score per case))
 
-## Patient decision: flagged as cancer when the patient score >= 0.5
+## Patient decision: flagged as cancer when the patient score >= 0.998569
 
 | Measure | Value |
 |---|---|
-| Sensitivity (cancer patients flagged) | 1.000 (66 / 66) |
-| Specificity (no-cancer patients not flagged) | 0.684 (13 / 19) |
+| Sensitivity (cancer patients flagged) | 0.955 (63 / 66) |
+| Specificity (no-cancer patients not flagged) | 0.947 (18 / 19) |
 
 Patient thresholds suggested by this set (choose one rule on validation only, then use --patient-threshold for test and external sets):
 
 - highest sensitivity + specificity: 0.999 (sensitivity + specificity - 1 = 0.924)
 - best specificity while flagging >= 0.95 of cancer patients: 0.999 (sensitivity 0.955, specificity 0.947)
 
-## Operating point: candidates with score >= 0.5 (main mode)
+## Operating point: candidates with score >= 0.987502 (main mode)
 
 | Measure | Value |
 |---|---|
-| Lesions found / all | 112 / 127 |
-| False positives (per case) | 60 (0.706) |
-| Recall / precision / F1 | 0.882 / 0.651 / 0.749 |
-| Recall, lesions < 20 mm (n = 30) | 0.767 |
-| Dice: mean over cases with targets / pooled voxels | 0.788 / 0.888 |
-| Dice: mean over found lesions | 0.765 |
+| Lesions found / all | 107 / 127 |
+| False positives (per case) | 14 (0.165) |
+| Recall / precision / F1 | 0.843 / 0.884 / 0.863 |
+| Recall, lesions < 20 mm (n = 30) | 0.700 |
+| Dice: mean over cases with targets / pooled voxels | 0.785 / 0.889 |
+| Dice: mean over found lesions | 0.781 |
 
 Best-F1 threshold on this set: 0.988 (F1 0.863). Choose a threshold on validation only, then score test and external sets with --threshold set to it.
 
@@ -68,9 +68,9 @@ Best-F1 threshold on this set: 0.988 (F1 0.863). Choose a threshold on validatio
 | froc_mean_all | 0.872 | 0.809–0.937 |
 | ap_all | 0.864 | 0.800–0.930 |
 | patient_auroc | 0.994 | 0.981–1.000 |
-| patient_sensitivity | 1.000 | 1.000–1.000 |
-| patient_specificity | 0.684 | 0.474–0.882 |
-| recall_at_thr | 0.882 | 0.821–0.944 |
-| precision_at_thr | 0.651 | 0.543–0.757 |
-| f1_at_thr | 0.749 | 0.667–0.823 |
-| dice_case_mean | 0.788 | 0.757–0.817 |
+| patient_sensitivity | 0.955 | 0.902–1.000 |
+| patient_specificity | 0.947 | 0.824–1.000 |
+| recall_at_thr | 0.843 | 0.779–0.906 |
+| precision_at_thr | 0.884 | 0.837–0.932 |
+| f1_at_thr | 0.863 | 0.819–0.906 |
+| dice_case_mean | 0.785 | 0.752–0.815 |

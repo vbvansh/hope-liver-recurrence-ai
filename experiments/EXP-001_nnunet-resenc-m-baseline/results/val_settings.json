@@ -5,10 +5,10 @@
   2
  ],
  "iou": 0.1,
- "threshold": 0.5,
+ "threshold": 0.987502,
  "patient_score": "patient_scores.csv (the model's malignancy score per case)",
  "best_f1_threshold": 0.987502,
- "patient_threshold": 0.5,
+ "patient_threshold": 0.998569,
  "best_patient_threshold": 0.998693,
  "min_patient_sensitivity": 0.95,
  "patient_threshold_for_min_sensitivity": 0.998569,

@@ -52,6 +52,7 @@ This creates the next free ID (`EXP-001`, `EXP-002`, …), the folder with its c
 | `val_froc_mean_all`, `val_ap_all`, `val_patient_auroc` | All lesions FROC mean, average precision, patient-level AUROC |
 | `val_patient_threshold`, `val_patient_sensitivity`, `val_patient_specificity` | Patient decision (scorer 1.2): patient pass mark (rule: best specificity while catching ≥ 95 % of cancer patients, chosen on validation) and the share of cancer patients flagged / no-cancer patients cleared at it |
 | `val_threshold`, `val_recall_at_thr`, `val_precision_at_thr`, `val_f1_at_thr`, `val_dice_case_mean` | Operating point (scorer 1.1): the confidence threshold used (pass mark; frozen on validation before any test) and lesion recall, precision, F1 and Dice (mean over cases with lesions) at that threshold |
+| `test_*` (same names as `val_*`) | Test-set results (since 30 Nov 2026 every experiment is run on the test set after training and validation), scored with the pass marks chosen on validation (`results/pass_marks.json`) |
 | `test_opened` | Empty, or date + reason when the test / external sets were evaluated |
 | `conclusion`, `card` | One-line take-away; path to the card |
 

@@ -9,7 +9,7 @@
 | Parent experiment | none (first experiment; the reference for every later gain) |
 | Data | Release v1.1 (843 patients, split 588 / 85 / 170), 1 × 1 × 1 mm grid as released (no resampling) |
 | Phases used | NC, AP, PVP, DP as 4 input channels; a phase missing in the release (3 train/val, 2 test cases) = all-zero image (team default, PLAN.md open item 6) |
-| Split evaluated | validation (85 cases); the internal test set (170) stays closed |
+| Split evaluated | validation (85 cases) and, since 2026-11-30, test (170) with the pass marks chosen on validation |
 | Code commit | d277d87 (scorer 1.0: 30e1952) |
 | Job IDs | recorded in the data lead's local log (job IDs are kept out of this public repository) |
 
@@ -81,6 +81,21 @@ Validation, 85 patients, 127 lesions (classes 1 + 2), scorer 1.2, main mode ("un
 | ≥ 30 mm | 77 | 0.883 | 0.922 | 0.922 | 0.915 |
 
 Candidates (all thresholds together): 113 hits, 283 false positives, 1 duplicate, 289 "unverifiable" (unmatched < 10 mm on MCT-LTDiag; false positives in the main mode), 13 neutral (on ignore regions). 14 of the 127 lesions are never found (6 < 20 mm, 2 of 20–29 mm, 6 ≥ 30 mm). With the "unverifiable" rule on: FROC mean < 20 mm 0.767, all lesions 0.877, AP 0.866.
+
+**Test set (170 patients, 296 lesions; first opened 2026-11-30 under the flow decided that day; pass marks chosen on validation: lesion 0.9875 = best F1, patient 0.9986 = best specificity at ≥ 95 % sensitivity; full tables `results/test_summary.md`):**
+
+| Metric | Validation (85) | Test (170) |
+|---|---|---|
+| FROC mean, lesions < 20 mm (30 / 87 lesions) | 0.752 | 0.764 |
+| Sensitivity < 20 mm at 0.5 / 1 / 2 FP per case | 0.767 / 0.767 / 0.800 | 0.770 / 0.782 / 0.805 |
+| FROC mean 20–29 / ≥ 30 mm / all | 0.886 / 0.915 / 0.872 | 0.906 / 0.895 / 0.859 |
+| AP, all lesions | 0.864 | 0.852 |
+| Patient AUROC | 0.994 | 0.968 |
+| Patient sensitivity / specificity at 0.9986 | 0.955 / 0.947 | 0.933 (125 / 134) / 0.917 (33 / 36) |
+| Lesions at 0.9875: recall / precision / F1 | 0.843 / 0.884 / 0.863 | 0.814 (241 / 296) / 0.913 / 0.861 (0.14 false positives per case) |
+| Dice at 0.9875 (mean over cases with lesions) | 0.785 | 0.773 |
+
+Test lesion counts equal the teammate's report (87 / 55 / 154 / 296). His nnU-Net on test (1 × 1 × 2 mm grid, plain U-Net, his liver-mask rule): < 20 mm FROC mean 0.650, sensitivity at 2 FP 0.713, patient AUROC 0.975.
 
 ## 7. What we learned
 
