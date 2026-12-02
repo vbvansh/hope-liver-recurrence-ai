@@ -4,8 +4,8 @@
 |---|---|
 | ID | EXP-003 |
 | Owner | data-lead |
-| Status | running <!-- planned / running / done / failed / abandoned --> |
-| Started / finished | 2026-11-30 / – |
+| Status | done <!-- planned / running / done / failed / abandoned --> |
+| Started / finished | 2026-11-30 / 2026-12-01 |
 | Parent experiment | EXP-001 |
 | Data | Release v1.1 (843 patients, split 588 / 85 / 170), 1 × 1 × 1 mm grid <!-- say if resampled --> |
 | Phases used | NC, AP, PVP, DP <!-- or PVP only, etc. --> |
@@ -57,23 +57,28 @@ qsub -N hope_eval_exp003 -hold_jid hope_run_exp003 experiments/nnunet_evaluate.s
 
 ## 6. Results
 
-<!-- Copy the main numbers into ../tracker.csv. Full tables go into results/ (small CSV files only). -->
+Scorer 1.2; pass marks chosen on validation (lesion 0.9926 = best F1, patient 0.9975 = best specificity at ≥ 95 % sensitivity), then used unchanged on test. Full tables: `results/{val,test}_summary.md`. Training 18.6 h (66.8 s per epoch); plans: PlainConvUNet, patch 112 × 128 × 160, batch 2.
 
-| Metric | Value |
-|---|---|
-| FROC mean, lesions < 20 mm | |
-| Sensitivity < 20 mm at 0.5 / 1 / 2 FP per case | |
-| FROC mean, all lesions | |
-| AP, all lesions | |
-| Patient AUROC | |
+| Metric | Validation (85) | Test (170) | EXP-001 ResEnc M, test |
+|---|---|---|---|
+| FROC mean, lesions < 20 mm (30 / 87 lesions) | 0.705 | 0.650 (0.525–0.772) | 0.764 (0.648–0.876) |
+| Sensitivity < 20 mm at 0.5 / 1 / 2 FP per case | 0.700 / 0.700 / 0.700 | 0.655 / 0.667 / 0.678 | 0.770 / 0.782 / 0.805 |
+| FROC mean 20–29 / ≥ 30 mm / all | 0.843 / 0.924 / 0.859 | 0.792 / 0.912 / 0.813 | 0.906 / 0.895 / 0.859 |
+| AP, all lesions | 0.858 | 0.798 | 0.852 |
+| Patient AUROC | 0.990 | 0.962 | 0.968 |
+| Patient sensitivity / specificity at the pass mark | 0.955 / 0.947 | 0.985 / 0.806 | 0.933 / 0.917 |
+| Lesions at the pass mark: found, recall / precision / F1 | 102 / 127: 0.803 / 0.936 / 0.864 | 224 / 296: 0.757 / 0.882 / 0.815 | 0.814 / 0.913 / 0.861 |
+| Dice (mean over cases with lesions) | 0.776 | 0.765 | 0.773 |
+
+Pictures (found / missed / false alarms): validation 102 / 25 / 7, test 224 / 72 / 30 (`outputs/experiments/EXP-003/pictures/`).
 
 ## 7. What we learned
 
-<!-- One paragraph: keep / drop / change, and why. Negative results are results: write them down. -->
+The classic nnU-Net reproduces the team's earlier nnU-Net numbers on the same patients (teammate's report: validation < 20 mm FROC mean 0.724, test 0.650; ours 0.705 and 0.650), which supports our data, runner and scorer. ResEnc M (EXP-001) is clearly better for small lesions on validation and test (test < 20 mm 0.764 vs 0.650), with similar results for large lesions: the residual-encoder network is the better baseline. A paired test on the same patients (bootstrap of the difference, McNemar at the pass mark) is still to be added before claiming the difference.
 
 ## 8. Next step
 
-<!-- The experiment this one leads to. -->
+Compare with EXP-002 (ResEnc L) when it finishes; add a paired comparison to the scorer tools.
 
 ## 9. Files
 

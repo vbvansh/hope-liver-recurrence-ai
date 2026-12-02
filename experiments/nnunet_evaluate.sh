@@ -6,7 +6,9 @@
 #      >= 95 % of cancer patients (written to pass_marks.json);
 #   3. validation and test are scored with exactly those pass marks (bootstrap 1000);
 #   4. after successful scoring the large probability files (.npz) are deleted (decision 30 Nov); candidate maps,
-#      scores and nnU-Net's masks are kept, so the scores can be recomputed without them.
+#      scores and nnU-Net's masks are kept, so the scores can be recomputed without them;
+#   5. pictures of every found, missed and false-alarm lesion for validation and test (evaluation/pictures.py,
+#      decision 1 Dec) in outputs/experiments/<EXP>/pictures/.
 # Outputs: outputs/experiments/<EXP>/{candidates,score}_{val,test}/, choose_on_val/, pass_marks.json, EVAL_DONE;
 #          small tables (counts only) in experiments/<EXP>_*/results/{val,test}_{summary.md,metrics.csv,froc.csv,
 #          settings.json} + pass_marks.json. ~15-30 min.
@@ -89,5 +91,9 @@ if [ -n "$EXPDIR" ]; then
 fi
 rm -f "${OUT:?}"/validation/*.npz "${T:?}"/*.npz
 echo "probability files removed (candidates and scores kept)"
+for S in val test; do
+    "$HOPE_PYTHON" -I -u evaluation/pictures.py --release "$REL" --pred "$O/candidates_$S" --score "$O/score_$S" \
+        --out "$O/pictures/$S" || { echo "PICTURES FAILED ($S)"; exit 1; }
+done
 touch "$O/EVAL_DONE"
 echo "Job finished $(date), exit status 0"
