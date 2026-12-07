@@ -4,8 +4,8 @@
 |---|---|
 | ID | EXP-002 |
 | Owner | data-lead |
-| Status | running <!-- planned / running / done / failed / abandoned --> |
-| Started / finished | 2026-11-30 / – |
+| Status | done <!-- planned / running / done / failed / abandoned --> |
+| Started / finished | 2026-11-30 / 2026-12-07 |
 | Parent experiment | EXP-001 |
 | Data | Release v1.1 (843 patients, split 588 / 85 / 170), 1 × 1 × 1 mm grid <!-- say if resampled --> |
 | Phases used | NC, AP, PVP, DP <!-- or PVP only, etc. --> |
@@ -57,23 +57,28 @@ qsub -N hope_eval_exp002 -hold_jid hope_run_exp002 experiments/nnunet_evaluate.s
 
 ## 6. Results
 
-<!-- Copy the main numbers into ../tracker.csv. Full tables go into results/ (small CSV files only). -->
+Scorer 1.2; pass marks chosen on validation (lesion 0.9672 = best F1, patient 0.9980 = best specificity at ≥ 95 % sensitivity), then used unchanged on test. Training 1,000 epochs in about 2.6 days (243 s per epoch); plans: ResidualEncoderUNet, patch 160 × 192 × 224, batch 2. The first test prediction (3 Dec) failed on a faulty GPU node (CUDA driver initialisation); the second (5 Dec) was stopped by a UCL storage fault; the third (7 Dec) ran in 19 min on an A6000. Full tables: `results/{val,test}_summary.md`.
 
-| Metric | Value |
-|---|---|
-| FROC mean, lesions < 20 mm | |
-| Sensitivity < 20 mm at 0.5 / 1 / 2 FP per case | |
-| FROC mean, all lesions | |
-| AP, all lesions | |
-| Patient AUROC | |
+| Metric | Validation (85) | Test (170) | EXP-001 ResEnc M, test | EXP-003 default U-Net, test |
+|---|---|---|---|---|
+| FROC mean, lesions < 20 mm (30 / 87 lesions) | 0.719 (0.540–0.900) | 0.642 (0.501–0.779) | 0.764 (0.648–0.876) | 0.650 (0.525–0.772) |
+| Sensitivity < 20 mm at 0.5 / 1 / 2 FP per case | 0.733 / 0.733 / 0.733 | 0.644 / 0.644 / 0.667 | 0.770 / 0.782 / 0.805 | 0.655 / 0.667 / 0.678 |
+| FROC mean 20–29 / ≥ 30 mm / all | 0.850 / 0.915 / 0.858 | 0.862 / 0.929 / 0.832 | 0.906 / 0.895 / 0.859 | 0.792 / 0.912 / 0.813 |
+| AP, all lesions | 0.848 | 0.821 | 0.852 | 0.798 |
+| Patient AUROC | 0.995 | 0.991 | 0.968 | 0.962 |
+| Patient sensitivity / specificity at the pass mark | 0.955 / 0.947 | 0.985 / 0.917 | 0.933 / 0.917 | 0.985 / 0.806 |
+| Lesions at the pass mark: found, recall / precision / F1 | 108 / 127: 0.850 / 0.908 / 0.878 | 241 / 296: 0.814 / 0.903 / 0.856 | 241 / 296: 0.814 / 0.913 / 0.861 | 224 / 296: 0.757 / 0.882 / 0.815 |
+| Dice (mean over cases with lesions) | 0.793 | 0.767 | 0.773 | 0.765 |
+
+Pictures (found / missed / false alarms): validation 108 / 19 / 11, test 241 / 55 / 26 (`outputs/experiments/EXP-002/pictures/`).
 
 ## 7. What we learned
 
-<!-- One paragraph: keep / drop / change, and why. Negative results are results: write them down. -->
+The larger residual-encoder network did not find more small lesions: on test its < 20 mm FROC mean (0.642) is close to the default U-Net (0.650) and below ResEnc M (0.764); on validation it is between the two (0.719). It is slightly better for large lesions and has the best patient-level ranking (AUROC 0.991). Possible reason (not tested): its patch (160 × 192 × 224) covers most of a liver crop (median 187 × 209 × 239), so the lesion-centred half of the patches no longer focuses the network on small lesions. Training took 2.6× longer than ResEnc M. ResEnc M stays the baseline; paired tests between the three models are still to be added.
 
 ## 8. Next step
 
-<!-- The experiment this one leads to. -->
+Paired comparison of EXP-001 / EXP-002 / EXP-003 on the same patients; small-lesion method experiments start from ResEnc M.
 
 ## 9. Files
 

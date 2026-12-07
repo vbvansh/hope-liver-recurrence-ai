@@ -1,0 +1,18 @@
+{
+ "scorer_version": "1.2 (2026-11-30)",
+ "positive": [
+  1,
+  2
+ ],
+ "iou": 0.1,
+ "threshold": 0.967246,
+ "patient_score": "patient_scores.csv (the model's malignancy score per case)",
+ "best_f1_threshold": 0.984459,
+ "patient_threshold": 0.998045,
+ "best_patient_threshold": 0.916381,
+ "min_patient_sensitivity": 0.95,
+ "patient_threshold_for_min_sensitivity": 0.998619,
+ "bootstrap": 1000,
+ "cases": 170,
+ "missing_candidate_files": 0
+}
