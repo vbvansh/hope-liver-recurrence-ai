@@ -228,10 +228,20 @@ def main():
     assert r.returncode == 0 and "for 0 new cases, patient scores for 1" in r.stdout, (r.stdout, r.stderr)
     with open(os.path.join(cand_dir, "scores.csv")) as fh:
         assert len(list(csv.DictReader(fh))) == 2                               # candidates not written twice
+    # paired comparison tool (evaluation/compare.py): exact McNemar by hand (n = 5: 2 / 2^5; n = 10, k = 1:
+    # 2 * (C(10,0) + C(10,1)) / 2^10 = 22 / 1024) and a model compared with itself (difference 0, p = 1)
+    import compare as CP
+    close(CP.mcnemar(0, 5), 2 / 32); close(CP.mcnemar(1, 9), 22 / 1024); close(CP.mcnemar(3, 3), 1.0)
+    cd = case_data(A, B, {1, 2})
+    va, vb, diffs = CP.paired_bootstrap(cd, cd, 25)
+    # resamples with one patient group only give an undefined AUROC (NaN); those are ignored, as in compare.boot_p
+    assert all(np.nanmax(np.abs(d)) < 1e-12 for d in diffs.values() if np.isfinite(d).any())
+    assert all(va[k] == vb[k] or va[k] != va[k] for k in va)
+    assert all(CP.boot_p(d) == 1.0 for d in diffs.values() if (d == d).any())
     print("PASS: scorer statuses, FROC points and means (both modes), AP, AUROC, malignant-only targets, "
           "operating point (recall / precision / F1 / Dice), best-F1 threshold, patient_scores.csv, patient "
           "sensitivity / specificity and best patient threshold, command line, "
-          "candidate converter (candidates, patient score, resume)")
+          "candidate converter (candidates, patient score, resume), paired comparison (McNemar, self-comparison)")
 
 
 if __name__ == "__main__":

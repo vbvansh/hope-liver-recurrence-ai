@@ -37,6 +37,8 @@ A model only draws candidate blobs with confidence scores. The scorer marks them
 |---|---|
 | `scorer.py` | The scorer (version 1.2, 2026-11-30; 1.1 lacked patient sensitivity / specificity, 1.0 also the patient score file and the operating point) |
 | `candidates_from_nnunet.py` | nnU-Net probability maps (`--npz`) → candidate maps + `scores.csv` + `patient_scores.csv` |
+| `compare.py` | Paired comparison of experiments on the same patients (since 7 Dec 2026): bootstrap of the difference over patients (FROC < 20 mm, sensitivity < 20 mm at 1 FP, FROC all, AP, AUROC) + exact McNemar over lesions at each model's pass mark; uses the scorer's metric code, rules unchanged |
+| `pictures.py` | One picture per found / missed / false-alarm item at the pass mark (green truth, red answer, yellow ignore) |
 | `test_scorer.py` | Tests on made-up cases with hand-computed answers (statuses, FROC points and means in both modes, AP, AUROC, malignant-only targets, command line, candidate converter) |
 
 ## Usage
