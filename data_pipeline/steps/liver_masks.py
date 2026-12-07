@@ -7,7 +7,8 @@ its corrected files (Step 4) and listed last.
 
 Modes:
   --make-list      write <out>/scans.csv: one row per scan (MCT-LTDiag, TCIA-CRLM, LiTS, WAW-TACE, PLC-CECT)
-  --task K         process scans (K-1)*per_task+1 .. K*per_task of scans.csv (one array-job task)
+  --task K         process scans (K-1)*per_task+1 .. K*per_task of scans.csv (one array-job task); --scan-list <csv>
+                   takes another list with the same columns (e.g. CancerVerse v1, 2 Dec 2026), --log-prefix names its logs
   --test           the four scans of qc/totalseg_check.py plus the other three phases of its MCT patient; compares
                    the four with outputs/totalseg_test (same software, so Dice should be 1.000)
 Output: <out>/<dataset>/<patient>/liver_<phase>.nii.gz (uint8 0/1) and <out>/log/<task>.csv (time, liver volume).
@@ -146,6 +147,8 @@ def main():
     ap.add_argument("--per-task", type=int, default=25, help="scans per array-job task")
     ap.add_argument("--threads", type=int, default=3, help="CPU threads (fair share of a GPU node)")
     ap.add_argument("--reference", type=Path, help="earlier test masks (--test), e.g. <project>/outputs/totalseg_test")
+    ap.add_argument("--scan-list", type=Path, help="list for --task (default <out>/scans.csv); same columns")
+    ap.add_argument("--log-prefix", default="task", help="log file prefix for --task (default task)")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
     if args.make_list:
@@ -163,11 +166,11 @@ def main():
         if args.reference:
             compare(scans, args.out, args.reference)
         return
-    rows = list(csv.DictReader(open(args.out / "scans.csv")))
+    rows = list(csv.DictReader(open(args.scan_list or args.out / "scans.csv")))
     chunk = rows[(args.task - 1) * args.per_task: args.task * args.per_task]
     first = (args.task - 1) * args.per_task + 1
     print(f"task {args.task}: scans {first}-{first + len(chunk) - 1} of {len(rows)}", flush=True)
-    run(chunk, args.out, args.threads, f"task_{args.task:04d}")
+    run(chunk, args.out, args.threads, f"{args.log_prefix}_{args.task:04d}")
 
 
 if __name__ == "__main__":
