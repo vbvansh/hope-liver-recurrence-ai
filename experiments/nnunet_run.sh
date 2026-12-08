@@ -36,6 +36,9 @@ fi
 NAME=$(basename "$(ls -d "$nnUNet_raw"/Dataset$(printf %03d "$ID")_* | head -1)")
 P="$nnUNet_preprocessed/$NAME"
 [ -f "$P/$PLANS.json" ] || { echo "STOP: plans $PLANS.json missing (run experiments/nnunet_plan.sh)"; exit 1; }
+if [ "$ID" != 999 ]; then   # the smoke dataset is preprocessed by the smoke test itself (no marker)
+    [ -f "$P/PREPROCESS_DONE" ] || { echo "STOP: preprocessing of dataset $ID has not finished (no PREPROCESS_DONE)"; exit 1; }
+fi
 OUT="$nnUNet_results/$NAME/${TR}__${PLANS}__3d_fullres/fold_0"
 T="$ROOT/outputs/experiments/$EXP/pred_test"
 NVAL=$(python3 -c "import json,sys; print(len(json.load(open(sys.argv[1]))[0]['val']))" "$P/splits_final.json")
