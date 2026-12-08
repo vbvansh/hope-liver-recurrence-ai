@@ -25,28 +25,32 @@ Input channels only: NC + AP + PVP + DP → PVP (new nnU-Net dataset with 1 chan
 
 | Item | Value |
 |---|---|
-| Model / architecture | |
-| Input (phases, patch size, grid) | |
-| Loss | |
-| Sampling / augmentation | |
-| Training (epochs × iterations, batch, optimiser, learning rate) | |
-| Seeds | |
-| Hardware and time | |
-| Config file | `config.yaml` <!-- in this folder --> |
+| Model / architecture | nnU-Net v2.8.1 ResEnc M (`nnUNetPlannerResEncM` → `nnUNetResEncUNetMPlans`), `3d_fullres`, `nnUNetTrainer` (as EXP-001) |
+| Input (phases, patch size, grid) | 1 channel: PVP only (`Dataset502_HOPELiverV11PVP`, made 8 Dec by `data_pipeline/export/nnunet_export.py --phases pvp`: 673 + 170 links to `image_pvp.nii.gz`, same split as Dataset501; PVP exists in every v1.1 case, no zero fill); release 1 mm grid |
+| Loss | nnU-Net default (Dice + cross entropy, deep supervision); ignore label 3 not trained on |
+| Sampling / augmentation | nnU-Net default |
+| Training (epochs × iterations, batch, optimiser, learning rate) | 1,000 × 250, batch 2 (ResEnc M plans: patch 112 × 128 × 160), SGD Nesterov 0.99, poly learning rate from 0.01; fold 0 = official split (train 588, val 85) |
+| Seeds | nnU-Net default (single run) |
+| Hardware and time | 1 GPU with ≥ 40 GB (A6000 / A40 / L40S / RTX 6000 Ada / RTX 8000 / A100 / H100), 48 GB RAM; ~1 day on an A6000 |
+| Config file | plans `nnUNetResEncUNetMPlans.json` in `processed/nnunet/nnUNet_preprocessed/Dataset502_HOPELiverV11PVP/` |
 
 ## 4. How to run
 
 ```bash
 cd <project path>/hope-liver-recurrence-ai
-# exact commands, e.g. qsub experiments/EXP-005_resenc-m-pvp-only/train.sh
+qsub -N hope_pre502 data_pipeline/jobs/nnunet_preprocess.sh 502
+qsub -N hope_run_exp005 -hold_jid hope_pre502 -l 'gpu=true,gpu_type=a6000|a40|l40s|rtx6000ada|rtx8000|a100|a100_80|h100' experiments/nnunet_run.sh EXP-005 nnUNetResEncUNetMPlans nnUNetTrainer 502
+qsub -N hope_eval_exp005 -hold_jid hope_run_exp005 experiments/nnunet_evaluate.sh EXP-005 nnUNetResEncUNetMPlans nnUNetTrainer 502
 ```
+
+Preprocessing plans ResEnc M for the 1-channel dataset and writes PREPROCESS_DONE; the run refuses to start without it. The evaluation (pass marks on validation, scoring of validation and test, pictures) is `experiments/nnunet_evaluate.sh`, as for EXP-001 to EXP-003.
 
 ## 5. Evaluation
 
 | Item | Value |
 |---|---|
 | **Positive class (fixed team rule, 26 Nov 2026)** | **Lesion level: every lesion numbered in `lesion_instances.nii.gz`, i.e. malignant (class 1) and haemangioma (class 2), as released. Ignore regions (class 3) are neutral: a detection on them is neither a hit nor a false alarm. Patient level: malignant diagnosis vs others (haemangioma patients and controls are negatives).** <!-- If this experiment adds a "malignant only" line, label those numbers clearly. --> |
-| Evaluation code and version | |
+| Evaluation code and version | HOPE shared scorer `evaluation/scorer.py` 1.2 via `experiments/nnunet_evaluate.sh` (pass marks on validation: lesion best F1, patient ≥ 95 % sensitivity) |
 | Lesion matching rule (fixed team rule, 26 Nov 2026) | A candidate hits a lesion when their 3D masks have IoU ≥ 0.1, matched one-to-one (extra candidates on a found lesion are false positives) |
 | FROC points | 1/8, 1/4, 1/2, 1, 2, 4, 8 false positives per case |
 | Size strata | < 20 mm (< 10 mm merged, Plan v2 rule), 20–29 mm, >= 30 mm |

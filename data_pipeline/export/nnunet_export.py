@@ -55,14 +55,14 @@ def zero_image(ref_path, dst):
     return True
 
 
-def export_case(case_dir, case_id, img_dir, lab_dir):
-    """Links (or zero images) for one case; returns (new links, zero-filled phases)."""
+def export_case(case_dir, case_id, img_dir, lab_dir, phases=PHASES):
+    """Links (or zero images) for one case, one channel per phase in phases; returns (new links, zero-filled phases)."""
     new = filled = 0
     present = [p for p in PHASES if os.path.exists(os.path.join(case_dir, "image_%s.nii.gz" % p))]
     if "pvp" not in present and not present:
         raise RuntimeError("no image at all in a case")
     ref = os.path.join(case_dir, "image_%s.nii.gz" % ("pvp" if "pvp" in present else present[0]))
-    for k, ph in enumerate(PHASES):
+    for k, ph in enumerate(phases):
         src = os.path.join(case_dir, "image_%s.nii.gz" % ph)
         dst = os.path.join(img_dir, "%s_%04d.nii.gz" % (case_id, k))
         if ph in present:
@@ -85,7 +85,10 @@ def main():
     ap.add_argument("--dataset-id", type=int, default=501)
     ap.add_argument("--name", default="HOPELiverV11")
     ap.add_argument("--limit", type=int, default=0, help="only the first N train, N val and N test cases (test)")
+    ap.add_argument("--phases", default=",".join(PHASES), help="channels in this order (default nc,ap,pvp,dp; e.g. pvp for EXP-005)")
     args = ap.parse_args()
+    phases = args.phases.split(",")
+    assert phases and all(p in PHASES for p in phases), phases
 
     with open(os.path.join(args.release, "splits", "splits.csv"), newline="") as f:
         rows = list(csv.DictReader(f))
@@ -107,15 +110,15 @@ def main():
         for c in by[split]:
             cd = os.path.join(args.release, "cases", c)
             if split == "test":
-                n, z = export_case(cd, c, dirs["imagesTs"], None)
+                n, z = export_case(cd, c, dirs["imagesTs"], None, phases)
             else:
-                n, z = export_case(cd, c, dirs["imagesTr"], dirs["labelsTr"])
+                n, z = export_case(cd, c, dirs["imagesTr"], dirs["labelsTr"], phases)
             new, filled = new + n, filled + z
     n_tr = len(by["train"]) + len(by["val"])
     meta = {"name": dname,
-            "description": "HOPE release v1.1 (MCT-LTDiag + PLC-CECT), 1 mm, liver crop, NC/AP/PVP/DP registered "
-                           "to PVP; labels: malignant, haemangioma, ignore (nnU-Net ignore label)",
-            "channel_names": {str(k): "CT" for k in range(4)},
+            "description": "HOPE release v1.1 (MCT-LTDiag + PLC-CECT), 1 mm, liver crop, channels %s (registered "
+                           "to PVP); labels: malignant, haemangioma, ignore (nnU-Net ignore label)" % "/".join(p.upper() for p in phases),
+            "channel_names": {str(k): "CT" for k in range(len(phases))},
             "labels": {"background": 0, "malignant": 1, "haemangioma": 2, "ignore": 3},
             "numTraining": n_tr, "file_ending": ".nii.gz", "overwrite_image_reader_writer": "SimpleITKIO"}
     with open(os.path.join(root, "dataset.json"), "w") as f:
@@ -128,7 +131,8 @@ def main():
     print("%s: train %d, val %d (imagesTr %d files, labelsTr %d), test %d (imagesTs %d files); new links %d, "
           "zero-filled phases %d" % (dname, len(by["train"]), len(by["val"]), counts["imagesTr"], counts["labelsTr"],
                                      len(by["test"]), counts["imagesTs"], new, filled))
-    ok = counts["imagesTr"] == 4 * n_tr and counts["labelsTr"] == n_tr and counts["imagesTs"] == 4 * len(by["test"])
+    nc = len(phases)
+    ok = counts["imagesTr"] == nc * n_tr and counts["labelsTr"] == n_tr and counts["imagesTs"] == nc * len(by["test"])
     sys.exit(0 if ok else 1)
 
 

@@ -25,28 +25,34 @@ Patch sampling only (nnU-Net trainer subclass): patches centred on a lesion chos
 
 | Item | Value |
 |---|---|
-| Model / architecture | |
-| Input (phases, patch size, grid) | |
-| Loss | |
-| Sampling / augmentation | |
-| Training (epochs × iterations, batch, optimiser, learning rate) | |
-| Seeds | |
-| Hardware and time | |
-| Config file | `config.yaml` <!-- in this folder --> |
+| Model / architecture | nnU-Net v2.8.1 ResEnc M plans of Dataset501 (as EXP-001), trainer `nnUNetTrainer_SmallLesionSampling` (this folder; subclass of `nnUNetTrainer`) |
+| Input (phases, patch size, grid) | 4 channels NC, AP, PVP, DP (Dataset501, the EXP-001 preprocessed data); release 1 mm grid |
+| Loss | nnU-Net default (Dice + cross entropy, deep supervision); ignore label 3 not trained on |
+| Sampling / augmentation | **the one change:** a foreground patch (1 of 2 per batch, as nnU-Net) is centred on a random voxel of one lesion chosen uniformly among the case's lesions (labels 1 + 2, 26-connected), lesions < 20 mm in-plane counted twice; nnU-Net's default picks a random foreground voxel, so large lesions dominate. Lesion lists: `hope_lesion_locations/` (`lesion_locations.py`). Augmentation default |
+| Training (epochs × iterations, batch, optimiser, learning rate) | 1,000 × 250, batch 2 (ResEnc M plans: patch 112 × 128 × 160), SGD Nesterov 0.99, poly learning rate from 0.01; fold 0 = official split (train 588, val 85) |
+| Seeds | nnU-Net default (single run) |
+| Hardware and time | 1 GPU with ≥ 40 GB (A6000 / A40 / L40S / RTX 6000 Ada / RTX 8000 / A100 / H100), 48 GB RAM; ~1 day on an A6000 |
+| Config file | `nnUNetTrainer_SmallLesionSampling.py` (linked into `nnunetv2/training/nnUNetTrainer/variants/sampling/`) |
 
 ## 4. How to run
 
 ```bash
 cd <project path>/hope-liver-recurrence-ai
-# exact commands, e.g. qsub experiments/EXP-006_resenc-m-small-lesion-sampling/train.sh
+ln -s $PWD/experiments/EXP-006_resenc-m-small-lesion-sampling/nnUNetTrainer_SmallLesionSampling.py <project path>/envs/totalseg/lib/python3.11/site-packages/nnunetv2/training/nnUNetTrainer/variants/sampling/   # once
+qsub -N hope_exp006_smoke experiments/EXP-006_resenc-m-small-lesion-sampling/smoke.sh
+qsub -N hope_exp006_prep experiments/EXP-006_resenc-m-small-lesion-sampling/prepare.sh
+qsub -N hope_run_exp006 -hold_jid hope_exp006_smoke,hope_exp006_prep -l 'gpu=true,gpu_type=a6000|a40|l40s|rtx6000ada|rtx8000|a100|a100_80|h100' experiments/nnunet_run.sh EXP-006 nnUNetResEncUNetMPlans nnUNetTrainer_SmallLesionSampling 501
+qsub -N hope_eval_exp006 -hold_jid hope_run_exp006 experiments/nnunet_evaluate.sh EXP-006 nnUNetResEncUNetMPlans nnUNetTrainer_SmallLesionSampling 501
 ```
+
+Checked before the runs: `test_sampling.py` (made-up lesions: every lesion-centred patch on the chosen lesion; small : large chosen 1.93 : 1, expected 2) and `lesion_locations.py` on the smoke dataset (4 cases, 14 lesions, 8 < 20 mm). The trainer stops if the lesion lists are missing. The evaluation (pass marks on validation, scoring of validation and test, pictures) is `experiments/nnunet_evaluate.sh`, as for EXP-001 to EXP-003.
 
 ## 5. Evaluation
 
 | Item | Value |
 |---|---|
 | **Positive class (fixed team rule, 26 Nov 2026)** | **Lesion level: every lesion numbered in `lesion_instances.nii.gz`, i.e. malignant (class 1) and haemangioma (class 2), as released. Ignore regions (class 3) are neutral: a detection on them is neither a hit nor a false alarm. Patient level: malignant diagnosis vs others (haemangioma patients and controls are negatives).** <!-- If this experiment adds a "malignant only" line, label those numbers clearly. --> |
-| Evaluation code and version | |
+| Evaluation code and version | HOPE shared scorer `evaluation/scorer.py` 1.2 via `experiments/nnunet_evaluate.sh` (pass marks on validation: lesion best F1, patient ≥ 95 % sensitivity) |
 | Lesion matching rule (fixed team rule, 26 Nov 2026) | A candidate hits a lesion when their 3D masks have IoU ≥ 0.1, matched one-to-one (extra candidates on a found lesion are false positives) |
 | FROC points | 1/8, 1/4, 1/2, 1, 2, 4, 8 false positives per case |
 | Size strata | < 20 mm (< 10 mm merged, Plan v2 rule), 20–29 mm, >= 30 mm |
