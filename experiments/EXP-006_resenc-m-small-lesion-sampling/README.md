@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-006 |
 | Owner | data-lead |
-| Status | planned <!-- planned / running / done / failed / abandoned --> |
+| Status | running <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-07 / – |
 | Parent experiment | EXP-001 |
 | Data | Release v1.1 (843 patients, split 588 / 85 / 170), 1 × 1 × 1 mm grid <!-- say if resampled --> |
