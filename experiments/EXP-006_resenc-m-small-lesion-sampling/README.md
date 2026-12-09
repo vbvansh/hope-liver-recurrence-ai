@@ -64,11 +64,13 @@ Scorer 1.2, pass marks from validation; full tables `results/{val,test}_summary.
 
 ## 7. What we learned
 
-Small-lesion-focused sampling did not raise small-lesion detection: test < 20 mm FROC mean 0.731 vs 0.764 (EXP-001), at 1 FP 0.770 vs 0.782; validation 0.724 vs 0.752; more false alarms at the pass mark (32 vs 23 on test) but better patient AUROC (0.980 vs 0.968). Possible reason: more small-lesion patches raise small false alarms and hurt the ranking at few FP (the teammate fixed this with a second decoder). Paired tests vs EXP-001 still to run.
+Small-lesion-focused sampling did not raise small-lesion detection: test < 20 mm FROC mean 0.731 vs 0.764 (EXP-001), at 1 FP 0.770 vs 0.782; validation 0.724 vs 0.752; more false alarms at the pass mark (32 vs 23 on test) but better patient AUROC (0.980 vs 0.968). Possible reason: more small-lesion patches raise small false alarms and hurt the ranking at few FP (the teammate fixed this with a second decoder).
+
+Small-lesion-focused sampling changed nothing measurable. **Paired tests vs EXP-001** (`../comparisons/EXP-001_EXP-005_EXP-006/summary.md`). Test: FROC mean < 20 mm −0.033 (95 % CI −0.107 to +0.028, p 0.26), all lesions −0.003 (p 0.65), AP −0.007 (p 0.67), patient AUROC +0.012 (p 0.16); at the pass marks lesions found only by EXP-001 / only by EXP-006: < 20 mm 5 / 4 (p 1.0), all 7 / 8 (p 1.0); false alarms 32 vs 23. Validation: nothing significant. vs EXP-005 (test): EXP-006 finds more at its pass mark (< 20 mm 12 vs 3, p 0.035; all 25 vs 6, p 0.001) and ranks patients better (AUROC +0.047, p 0.018). Possible reason for no gain: nnU-Net already centres a third of its patches on lesions, and more small-lesion patches alone do not change how lesions are scored (the teammate needed a per-lesion loss and a second decoder).
 
 ## 8. Next step
 
-Paired tests against EXP-001 (`evaluation/compare.py`, validation + test).
+Done 9 Dec (above). Next: EXP-007 (5-fold cross-validation, to decide between close models on ~300 small lesions instead of 30) and EXP-009 (phase roles: PVP finds, 4 phases decide); plan in the project notes of 9 Dec.
 
 ## 9. Files
 

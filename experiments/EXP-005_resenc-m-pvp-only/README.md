@@ -62,11 +62,13 @@ Scorer 1.2, pass marks from validation; full tables `results/{val,test}_summary.
 
 ## 7. What we learned
 
-PVP only matches or beats 4 phases on small lesions (test < 20 mm FROC mean 0.788 vs 0.764 for EXP-001; at 1 FP 0.816 vs 0.782; validation 0.752 = 0.752) but loses at patient level (test AUROC 0.933 vs 0.968) and in AP (0.834 vs 0.852). The extra phases seem to help tell cancer from benign, not to find small lesions. Paired tests vs EXP-001 still to run.
+PVP only matches or beats 4 phases on small lesions (test < 20 mm FROC mean 0.788 vs 0.764 for EXP-001; at 1 FP 0.816 vs 0.782; validation 0.752 = 0.752) but loses at patient level (test AUROC 0.933 vs 0.968) and in AP (0.834 vs 0.852). The extra phases seem to help tell cancer from benign, not to find small lesions.
+
+PVP only finds small lesions about as well as 4 phases when all false-alarm levels are compared, but this is not a real gain, and it is significantly worse at patient level and at its pass mark. **Paired tests vs EXP-001** (`../comparisons/EXP-001_EXP-005_EXP-006/summary.md`; bootstrap 2000 over patients, exact McNemar at each model's pass mark). Test: FROC mean < 20 mm +0.025 (95 % CI −0.041 to +0.085, p 0.59), at 1 FP +0.034 (p 0.55), all lesions +0.003 (p 0.96), AP −0.018 (p 0.38), **patient AUROC −0.036 (CI −0.077 to −0.004, p 0.013)**; at the pass marks (EXP-001 0.9875, EXP-005 0.9967) **lesions found only by EXP-001 / only by EXP-005: < 20 mm 13 / 3 (p 0.021), all 27 / 9 (p 0.004)** — EXP-005's pass mark is stricter (test: 223 found, 16 false alarms vs 241 and 23). Validation: nothing significant (30 small lesions). Reading: the extra phases help to decide (cancer patient or not) more than to find; a single PVP model is not enough on its own, but a PVP model can use single-phase data (CancerVerse).
 
 ## 8. Next step
 
-Paired tests against EXP-001 (`evaluation/compare.py`, validation + test).
+Done 9 Dec (above). Next: EXP-007 (5-fold cross-validation, to decide between close models on ~300 small lesions instead of 30) and EXP-009 (phase roles: PVP finds, 4 phases decide); plan in the project notes of 9 Dec.
 
 ## 9. Files
 

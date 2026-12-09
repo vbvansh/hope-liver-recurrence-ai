@@ -10,6 +10,8 @@ experiments/
 ├── tracker.csv             one row per experiment (opens in Excel / Google Sheets)
 ├── TEMPLATE.md             the experiment card; copied into each new folder as README.md
 ├── new_experiment.py       creates EXP-<NNN>_<slug>/ from the template and adds the tracker row
+├── nnunet_*.sh             the nnU-Net runner (plan, run, evaluate, pictures) and nnunet_compare.sh (paired tests)
+├── comparisons/<A>_<B>_…/  paired-test tables from nnunet_compare.sh (counts and statistics only)
 ├── EXP-001_<slug>/
 │   ├── README.md           experiment card: question, change, setup, commands, results, conclusion
 │   ├── config.yaml         settings (optional)
