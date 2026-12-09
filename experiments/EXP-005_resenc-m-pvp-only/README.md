@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-005 |
 | Owner | data-lead |
-| Status | running <!-- planned / running / done / failed / abandoned --> |
+| Status | done <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-07 / – |
 | Parent experiment | EXP-001 |
 | Data | Release v1.1 (843 patients, split 588 / 85 / 170), 1 × 1 × 1 mm grid <!-- say if resampled --> |
@@ -58,23 +58,15 @@ Preprocessing plans ResEnc M for the 1-channel dataset and writes PREPROCESS_DON
 
 ## 6. Results
 
-<!-- Copy the main numbers into ../tracker.csv. Full tables go into results/ (small CSV files only). -->
-
-| Metric | Value |
-|---|---|
-| FROC mean, lesions < 20 mm | |
-| Sensitivity < 20 mm at 0.5 / 1 / 2 FP per case | |
-| FROC mean, all lesions | |
-| AP, all lesions | |
-| Patient AUROC | |
+Scorer 1.2, pass marks from validation; full tables `results/{val,test}_summary.md`, numbers in `../tracker.csv`; pictures in `outputs/experiments/EXP-005/pictures/`.
 
 ## 7. What we learned
 
-<!-- One paragraph: keep / drop / change, and why. Negative results are results: write them down. -->
+PVP only matches or beats 4 phases on small lesions (test < 20 mm FROC mean 0.788 vs 0.764 for EXP-001; at 1 FP 0.816 vs 0.782; validation 0.752 = 0.752) but loses at patient level (test AUROC 0.933 vs 0.968) and in AP (0.834 vs 0.852). The extra phases seem to help tell cancer from benign, not to find small lesions. Paired tests vs EXP-001 still to run.
 
 ## 8. Next step
 
-<!-- The experiment this one leads to. -->
+Paired tests against EXP-001 (`evaluation/compare.py`, validation + test).
 
 ## 9. Files
 

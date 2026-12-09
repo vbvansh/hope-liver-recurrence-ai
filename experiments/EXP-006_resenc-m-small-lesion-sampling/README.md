@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-006 |
 | Owner | data-lead |
-| Status | running <!-- planned / running / done / failed / abandoned --> |
+| Status | done <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-07 / – |
 | Parent experiment | EXP-001 |
 | Data | Release v1.1 (843 patients, split 588 / 85 / 170), 1 × 1 × 1 mm grid <!-- say if resampled --> |
@@ -60,23 +60,15 @@ Checked before the runs: `test_sampling.py` (made-up lesions: every lesion-centr
 
 ## 6. Results
 
-<!-- Copy the main numbers into ../tracker.csv. Full tables go into results/ (small CSV files only). -->
-
-| Metric | Value |
-|---|---|
-| FROC mean, lesions < 20 mm | |
-| Sensitivity < 20 mm at 0.5 / 1 / 2 FP per case | |
-| FROC mean, all lesions | |
-| AP, all lesions | |
-| Patient AUROC | |
+Scorer 1.2, pass marks from validation; full tables `results/{val,test}_summary.md`, numbers in `../tracker.csv`; pictures in `outputs/experiments/EXP-006/pictures/`.
 
 ## 7. What we learned
 
-<!-- One paragraph: keep / drop / change, and why. Negative results are results: write them down. -->
+Small-lesion-focused sampling did not raise small-lesion detection: test < 20 mm FROC mean 0.731 vs 0.764 (EXP-001), at 1 FP 0.770 vs 0.782; validation 0.724 vs 0.752; more false alarms at the pass mark (32 vs 23 on test) but better patient AUROC (0.980 vs 0.968). Possible reason: more small-lesion patches raise small false alarms and hurt the ranking at few FP (the teammate fixed this with a second decoder). Paired tests vs EXP-001 still to run.
 
 ## 8. Next step
 
-<!-- The experiment this one leads to. -->
+Paired tests against EXP-001 (`evaluation/compare.py`, validation + test).
 
 ## 9. Files
 
