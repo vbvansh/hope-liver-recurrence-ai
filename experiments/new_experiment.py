@@ -92,7 +92,7 @@ def main():
                 "split_evaluated": "validation", "positive_class": "malignant + haemangioma (as released)",
                 "card": folder_name + "/README.md"})
     with open(tracker, "a", newline="", encoding="utf-8") as f:
-        csv.DictWriter(f, fieldnames=header).writerow(row)
+        csv.DictWriter(f, fieldnames=header, lineterminator="\n").writerow(row)
 
     print("created {} and added it to tracker.csv".format(folder_name))
 

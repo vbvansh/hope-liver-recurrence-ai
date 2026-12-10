@@ -1,0 +1,2 @@
+test_froc_mean_lt20,test_sens_lt20_at_0.5fp,test_sens_lt20_at_1fp,test_sens_lt20_at_2fp,test_froc_mean_all,test_ap_all,test_patient_auroc,test_patient_threshold,test_patient_sensitivity,test_patient_specificity,test_threshold,test_recall_at_thr,test_precision_at_thr,test_f1_at_thr,test_dice_case_mean
+0.7816,0.7701,0.8161,0.8391,0.8591,0.8486,0.9684,0.9986,0.9328,0.9167,0.9602,0.8243,0.8971,0.8592,0.7609

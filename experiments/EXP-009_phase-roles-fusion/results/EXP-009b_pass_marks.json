@@ -1,0 +1,11 @@
+{
+ "lesion_threshold": 0.989982,
+ "lesion_rule": "best F1 on validation",
+ "patient_threshold": 0.999355,
+ "patient_rule": "best specificity while flagging >= 95 % of cancer patients, on validation",
+ "judge_weight": 0.5,
+ "spotter": "EXP-001",
+ "judge": "EXP-006",
+ "scorer_version": "1.2 (2026-11-30)",
+ "notes": []
+}
