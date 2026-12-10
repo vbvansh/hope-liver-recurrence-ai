@@ -5,6 +5,7 @@
 # Full output: outputs/experiments/compare/<EXP-A>_<EXP-B>_.../; small tables (counts and statistics only, no case
 # ids) copied to experiments/comparisons/<EXP-A>_<EXP-B>_.../. CPU, ~10 min per pair (2 splits).
 # Submit from the repo folder:  qsub experiments/nnunet_compare.sh EXP-001 EXP-005 EXP-006
+# Cross-validation runs (EXP-007: splits cv + test):  qsub experiments/nnunet_compare.sh --cv EXP-007a EXP-007b
 #$ -S /bin/bash
 #$ -N hope_compare
 #$ -l tmem=6G
@@ -15,15 +16,17 @@
 
 source data_pipeline/jobs/project_env.sh
 export OMP_NUM_THREADS=1
+SPLITS="val test"
+[ "$1" = --cv ] && { SPLITS="cv test"; shift; }
 [ "$#" -ge 2 ] || { echo "STOP: give at least two experiment ids, e.g. EXP-001 EXP-005"; exit 1; }
 NAME=$(IFS=_; echo "$*")
 O="$HOPE_ROOT/outputs/experiments/compare/$NAME"
 R="experiments/comparisons/$NAME"
-echo "Job $JOB_ID started $(date): $*"
+echo "Job $JOB_ID started $(date): $* (splits: $SPLITS)"
 for x in "$@"; do
     [ -f "$HOPE_ROOT/outputs/experiments/$x/EVAL_DONE" ] || { echo "STOP: $x has not been evaluated"; exit 1; }
 done
-"$HOPE_PYTHON" -I -u evaluation/compare.py --root "$HOPE_ROOT" --exps "$@" --splits val test \
+"$HOPE_PYTHON" -I -u evaluation/compare.py --root "$HOPE_ROOT" --exps "$@" --splits $SPLITS \
     --out "$O" --bootstrap 2000 > /dev/null || { echo "COMPARE FAILED"; exit 1; }
 mkdir -p "$R"
 cp "$O/summary.md" "$O/compare.csv" "$O/mcnemar.csv" "$R/"
