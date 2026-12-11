@@ -109,8 +109,8 @@ def main():
     index = []
     for cid in cases:
         cd = os.path.join(args.release, "cases", cid)
-        img_path = next(os.path.join(cd, "image_%s.nii.gz" % ph) for ph in ("pvp", "ap", "dp", "nc")
-                        if os.path.exists(os.path.join(cd, "image_%s.nii.gz" % ph)))
+        img_path = next(os.path.join(cd, n) for n in ("image_pvp.nii.gz", "image_ap.nii.gz", "image_dp.nii.gz", "image_nc.nii.gz", "image.nii.gz")  # image.nii.gz: CancerVerse v1
+                        if os.path.exists(os.path.join(cd, n)))
         img = read(img_path)
         inst = read(os.path.join(cd, "lesion_instances.nii.gz"))
         lab = read(os.path.join(cd, "lesion_label.nii.gz"))

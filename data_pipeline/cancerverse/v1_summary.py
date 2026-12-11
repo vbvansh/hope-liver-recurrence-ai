@@ -574,7 +574,7 @@ def write_readme(release, manifest, lesions, patients, exclusion, dec, checks, n
 
 Built {time.strftime('%d %b %Y')} on the UCL cluster by the HOPE data pipeline (`data_pipeline/cancerverse/`).
 
-**Licence: CC BY-NC-ND 4.0. Research use only. These processed files stay on the project storage: never share or upload them (no Drive release), never commit pictures or tables with ids.** Source: CancerVerse (BodyMaps team, Johns Hopkins University), https://huggingface.co/datasets/BodyMaps/CancerVerse; paper (MICCAI 2026): https://papers.miccai.org/miccai-2026/0148-Paper0562.html. Cite the CancerVerse paper in any work that uses it.
+**Licence: CC BY-NC-ND 4.0: research use only, non-commercial. Sharing: the CancerVerse authors allowed the HOPE data lead to share these processed files with the HOPE team (recorded 11 Dec 2026). Keep them within the team: do not pass them on, do not make them public, do not share models trained on them outside the team without asking, and never commit pictures or tables with ids to a public repository.** Source: CancerVerse (BodyMaps team, Johns Hopkins University), https://huggingface.co/datasets/BodyMaps/CancerVerse; paper (MICCAI 2026): https://papers.miccai.org/miccai-2026/0148-Paper0562.html. Cite the CancerVerse paper in any work that uses it.
 
 ## At a glance
 

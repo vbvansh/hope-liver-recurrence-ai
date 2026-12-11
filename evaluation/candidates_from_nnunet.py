@@ -102,8 +102,8 @@ def main():
             if need_cand:
                 lesion = prob[classes].astype(np.float32).sum(axis=0)
                 cd = os.path.join(args.release, "cases", cid)
-                ref = next(os.path.join(cd, "image_%s.nii.gz" % ph) for ph in ("pvp", "ap", "dp", "nc")
-                           if os.path.exists(os.path.join(cd, "image_%s.nii.gz" % ph)))
+                ref = next(os.path.join(cd, n) for n in ("image_pvp.nii.gz", "image_ap.nii.gz", "image_dp.nii.gz", "image_nc.nii.gz", "image.nii.gz")  # image.nii.gz: CancerVerse v1
+                           if os.path.exists(os.path.join(cd, n)))
                 refimg = sitk.ReadImage(ref)
                 if tuple(reversed(refimg.GetSize())) != lesion.shape:
                     raise SystemExit("probabilities are not on the release grid for a case")

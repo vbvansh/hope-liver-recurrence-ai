@@ -62,23 +62,30 @@ Guards: the trainings stop at once without `work/nnunet_smoke/CV_SMOKE_DONE` or 
 
 ## 6. Results
 
-<!-- Copy the main numbers into ../tracker.csv. Full tables go into results/ (small CSV files only). -->
+Scorer 1.2. Pass marks chosen on the pooled cross-validation predictions (673 patients), test scored once with them by the 5 fold models together. Tables: `results/EXP-007a_{cv,test}_*`, `results/EXP-007a_pass_marks.json`.
 
-| Metric | Value |
-|---|---|
-| FROC mean, lesions < 20 mm | |
-| Sensitivity < 20 mm at 0.5 / 1 / 2 FP per case | |
-| FROC mean, all lesions | |
-| AP, all lesions | |
-| Patient AUROC | |
+**EXP-007a (4 phases, done 10 Dec):** pass marks lesion 0.9834 (EXP-001: 0.9875), patient 0.9991 (EXP-001: 0.9986).
+
+| | Cross-validation (673 patients, 1,108 lesions, 308 < 20 mm) | Test, 5 models together (170) | EXP-001 test (1 model) |
+|---|---|---|---|
+| FROC mean < 20 mm | **0.694** | 0.782 | 0.764 |
+| Sensitivity < 20 mm at 0.5 / 1 / 2 FP | 0.724 / 0.750 / 0.753 | 0.805 / 0.816 / 0.816 | 0.770 / 0.782 / 0.805 |
+| FROC mean all / AP | 0.858 / 0.840 | 0.878 / 0.866 | 0.859 / 0.852 |
+| Patient AUROC | 0.966 | 0.973 | 0.968 |
+| Patient sensitivity / specificity | 0.951 / 0.895 | 0.933 / 0.944 | 0.933 / 0.917 |
+| At the pass mark: recall / precision / F1 | 0.837 / 0.848 / 0.842 | 0.811 / 0.916 / 0.860 (240 found, 22 false alarms) | 0.814 / 0.913 / 0.861 (241, 23) |
+
+Paired test, test set, EXP-007a (5 models) vs EXP-001 (1 model): FROC < 20 mm +0.018 (95 % CI −0.040 to +0.079, p 0.57), all lesions +0.019 (p 0.27), AP +0.014 (p 0.44), AUROC +0.004 (p 0.47); at the pass marks < 20 mm 3 vs 6 (p 0.51), all 8 vs 9 (p 1.0). Table: `../comparisons/EXP-001_EXP-007a_test/summary.md`.
+
+**EXP-007b (PVP only):** running (fold 5 finishing 11 Dec, then the 5-model test prediction and evaluation); then `qsub experiments/nnunet_compare.sh --cv EXP-007a EXP-007b`.
 
 ## 7. What we learned
 
-<!-- One paragraph: keep / drop / change, and why. Negative results are results: write them down. -->
+(EXP-007a) With 308 small lesions instead of 30, the 4-phase model finds small lesions at FROC 0.694, clearly below the 0.752 that the 85-patient validation suggested: the small validation set was lucky, and earlier small-lesion decisions rested on noise. Five models together are a little better on test than one (+0.018 small, +0.019 all lesions), but not significantly. Pass marks chosen on 673 patients are slightly lower and steadier.
 
 ## 8. Next step
 
-<!-- The experiment this one leads to. -->
+EXP-007b results, then the paired cross-validation test 4 phases vs PVP only (the question EXP-005 left open), and EXP-009's spotter + judge repeated on the cross-validation predictions.
 
 ## 9. Files
 

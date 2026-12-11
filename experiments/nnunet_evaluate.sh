@@ -80,14 +80,17 @@ for S in val test; do
         || { echo "SCORER FAILED ($S)"; exit 1; }
     echo "$S: $(sed -n 2p "$O/score_$S/metrics.csv")"
 done
-EXPDIR=$(ls -d experiments/"${EXP}"_* 2>/dev/null | head -1)
+EXPDIR=$(ls -d experiments/"${EXP}"_* 2>/dev/null | head -1); PRE=""
+if [ -z "$EXPDIR" ] && [ "${EXP%[a-z]}" != "$EXP" ]; then   # run ids like EXP-008b: card EXP-008_*, files EXP-008b_*
+    EXPDIR=$(ls -d experiments/"${EXP%[a-z]}"_* 2>/dev/null | head -1); PRE="${EXP}_"
+fi
 if [ -n "$EXPDIR" ]; then
     mkdir -p "$EXPDIR/results"
     for S in val test; do
-        for f in summary.md froc.csv settings.json; do cp "$O/score_$S/$f" "$EXPDIR/results/${S}_$f"; done
-        sed "1s/val_/${S}_/g" "$O/score_$S/metrics.csv" > "$EXPDIR/results/${S}_metrics.csv"
+        for f in summary.md froc.csv settings.json; do cp "$O/score_$S/$f" "$EXPDIR/results/${PRE}${S}_$f"; done
+        sed "1s/val_/${S}_/g" "$O/score_$S/metrics.csv" > "$EXPDIR/results/${PRE}${S}_metrics.csv"
     done
-    cp "$O/pass_marks.json" "$EXPDIR/results/"
+    cp "$O/pass_marks.json" "$EXPDIR/results/${PRE}pass_marks.json"
 fi
 rm -f "${OUT:?}"/validation/*.npz "${T:?}"/*.npz
 echo "probability files removed (candidates and scores kept)"
