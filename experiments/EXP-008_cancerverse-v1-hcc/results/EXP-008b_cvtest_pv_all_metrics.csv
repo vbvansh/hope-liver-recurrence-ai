@@ -1,0 +1,2 @@
+cvtest_pv_all_froc_mean_lt20,cvtest_pv_all_sens_lt20_at_0.5fp,cvtest_pv_all_sens_lt20_at_1fp,cvtest_pv_all_sens_lt20_at_2fp,cvtest_pv_all_froc_mean_all,cvtest_pv_all_ap_all,cvtest_pv_all_patient_auroc,cvtest_pv_all_patient_threshold,cvtest_pv_all_patient_sensitivity,cvtest_pv_all_patient_specificity,cvtest_pv_all_threshold,cvtest_pv_all_recall_at_thr,cvtest_pv_all_precision_at_thr,cvtest_pv_all_f1_at_thr,cvtest_pv_all_dice_case_mean
+0.5344,0.497,0.6054,0.6627,0.6217,0.6718,,0.9936,0.9469,,0.9926,0.6029,0.842,0.7026,0.7637

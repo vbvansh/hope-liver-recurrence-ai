@@ -1,0 +1,5 @@
+split,model_a,model_b,lesions,n,both,only_a,only_b,neither,p_mcnemar
+cv,EXP-007a,EXP-007b,< 20 mm,308,175,20,30,83,0.2026
+cv,EXP-007a,EXP-007b,all,1108,894,33,47,134,0.1456
+test,EXP-007a,EXP-007b,< 20 mm,87,51,4,13,19,0.049
+test,EXP-007a,EXP-007b,all,296,231,9,21,35,0.0428

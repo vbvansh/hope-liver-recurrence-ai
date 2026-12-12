@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-008 |
 | Owner | data-lead |
-| Status | running (jobs ready 10 Dec 2026) |
+| Status | done (11 Dec 2026) |
 | Started / finished | 2026-12-07 / – |
 | Parent experiment | EXP-005 (PVP only, ResEnc M) |
 | Data | Release v1.1 PVP (Dataset502: train 588 / val 85 / test 170) + CancerVerse v1 HCC (`processed/cancerverse_v1`, built 9 Dec: 522 patients, split 365 / 53 / 104 by patient), 1 × 1 × 1 mm grid |
@@ -83,13 +83,26 @@ Main set by size (FROC mean): < 10 mm 0.053 (n = 113), 10–19 mm 0.316 (62), 20
 
 **Checks of the low result (11 Dec, numbers only, main set):** outlines line up with the images (median 100 % of each tumour inside the automatic liver + 5 mm, 96 % of tumours ≥ 80 % inside; tumours differ from the surrounding liver by a median −32 HU, ≥ 10 HU in 95 %), so no processing fault. Of 256 tumours (any score): 103 matched (IoU ≥ 0.1), 88 touched by a candidate but below the 0.1 overlap (mostly < 10 mm), 65 not touched (mostly < 10 mm). 1,168 candidates touch no tumour, 1,027 of them mostly outside the liver (at the pass mark only 5 false alarms remain).
 
+**EXP-008b (done 11 Dec): PVP model trained on our 588 + 473 CancerVerse training scans (Dataset503, EXP-005's plans); pass marks from our validation: lesion 0.9926, patient 0.9936.** Tables `results/EXP-008b_*`.
+
+| | EXP-005 (our data only) | **EXP-008b (+ CancerVerse)** | Paired difference (p) |
+|---|---|---|---|
+| Our test: FROC < 20 mm / all / AP | 0.788 / 0.862 / 0.834 | 0.685 / 0.799 / 0.777 | −0.103 (< 0.001) / −0.062 (< 0.001) / −0.057 (0.003) |
+| Our test: AUROC; found / false alarms at the pass mark | 0.933; 223 / 16 | 0.906; 237 / 52 | AUROC −0.026 (0.32); found 19 vs 5 (p 0.007) |
+| Our validation: FROC < 20 mm / all | 0.752 / 0.867 | 0.652 / 0.783 | −0.100 (0.13) / −0.084 (0.014) |
+| CancerVerse main (68 scans, 256 tumours): FROC < 20 mm / all / AP | 0.146 / 0.325 / 0.320 (EXP-008a) | **0.444 / 0.551 / 0.582** | +0.299 / +0.225 / +0.262 (all < 0.001) |
+| CancerVerse main: found / false alarms at the pass mark | 58 / 5 | 137 / 39 | found 79 vs 0 (p < 0.001) |
+| CancerVerse all PVP (113) / late arterial (71) / early arterial (29) / non-contrast (11): FROC all | 0.307 / 0.372 / 0.254 / 0.295 | 0.622 / 0.612 / 0.312 / 0.768 | |
+
 ## 7. What we learned
+
+(EXP-008b) Training with CancerVerse closes much of the outside gap (CancerVerse all-lesion FROC 0.33 → 0.55, small 0.15 → 0.44) but costs performance on our own data (test small FROC 0.79 → 0.69, all 0.86 → 0.80, three times the false alarms at the pass mark). Mixing two sources with different annotation habits (CancerVerse outlines many tumours < 10 mm and follow-up livers; MCT-LTDiag leaves < 10 mm out) in a 55 : 45 ratio pulls the model towards CancerVerse. How to get the outside gain without the inside loss is an open method question (sampling ratio, fine-tuning order, source-aware training).
 
 (EXP-008a) The PVP model does not transfer well to CancerVerse: large tumours are still found (≥ 30 mm FROC 0.81), but small ones mostly not. Reasons, from the numbers: (1) 113 of the 175 small tumours are < 10 mm, a size our training data has almost none of (MCT-LTDiag < 10 mm are ignore, PLC-CECT has 1); (2) a different source (other hospitals and scanners, follow-up and treated livers), so the model's scores drop and our strict pass mark (0.9967, chosen on our validation) keeps only 23 % of tumours; (3) near-misses: 88 tumours are touched but overlap less than the 10 % rule; (4) many low-score false alarms outside the liver. EXP-008b (training with CancerVerse scans) tests whether the gap closes.
 
 ## 8. Next step
 
-EXP-008b results (internal and CancerVerse) and the paired tests; then decide whether CancerVerse joins the training data of the paper's method.
+Source-aware training on Dataset503 (keep the CancerVerse gain, avoid the internal loss); CancerVerse's follow-up structure for a prior-scan (two time points) experiment.
 
 ## 9. Files
 

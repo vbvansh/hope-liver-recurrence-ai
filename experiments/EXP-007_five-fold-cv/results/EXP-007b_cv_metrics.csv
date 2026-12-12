@@ -1,0 +1,2 @@
+cv_froc_mean_lt20,cv_sens_lt20_at_0.5fp,cv_sens_lt20_at_1fp,cv_sens_lt20_at_2fp,cv_froc_mean_all,cv_ap_all,cv_patient_auroc,cv_patient_threshold,cv_patient_sensitivity,cv_patient_specificity,cv_threshold,cv_recall_at_thr,cv_precision_at_thr,cv_f1_at_thr,cv_dice_case_mean
+0.6855,0.711,0.7403,0.7662,0.8513,0.8279,0.9562,0.9951,0.9509,0.9021,0.9686,0.8493,0.8175,0.8331,0.771
