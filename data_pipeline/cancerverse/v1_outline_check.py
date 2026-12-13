@@ -72,7 +72,7 @@ def panel(ct2, masks, box, aspect):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--project", default=os.path.abspath(os.path.join(HERE, "..", "..", "..")))
+    ap.add_argument("--project", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "others")))
     ap.add_argument("--limit", type=int, default=0, help="only the first N scans (tests)")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()

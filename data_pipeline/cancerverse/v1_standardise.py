@@ -155,7 +155,7 @@ def one(scan, project, out, commit):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--project", default=os.path.abspath(os.path.join(HERE, "..", "..", "..")))
+    ap.add_argument("--project", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "others")))
     ap.add_argument("--out", default=None, help="default <project>/processed/cancerverse_v1")
     ap.add_argument("--task", type=int, default=1)
     ap.add_argument("--per-task", type=int, default=25)

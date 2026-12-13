@@ -57,7 +57,7 @@ def split_patients(strata, seed=0):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--root", default=os.path.abspath(os.path.join(here, "..", "..", "..")))
+    ap.add_argument("--root", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(here, "..", "..", "..", "others")))
     args = ap.parse_args()
     cvo = os.path.join(args.root, "outputs", "cancerverse")
     lp = pd.read_csv(os.path.join(cvo, "liver_masks", "liver_patients.csv"))

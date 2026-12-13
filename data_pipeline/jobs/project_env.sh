@@ -1,10 +1,12 @@
 # Project folders, caches and Python for job scripts and terminals. Use from the repo folder:
 #   source data_pipeline/jobs/project_env.sh
-# Layout: the repo sits inside the project storage folder, next to data/, processed/, outputs/,
-# checkpoints/, envs/, cache/ and work/; job logs go to logs/ inside the repo (gitignored).
+# Layout (since 13 Dec 2026): the repo sits in the project storage folder; data/, processed/, outputs/,
+# checkpoints/, envs/, cache/ and work/ sit in its sibling folder others/ (HOPE_ROOT). Before 13 Dec they sat next
+# to the repo; that layout is still accepted when others/ does not exist. Job logs go to logs/ inside the repo.
 
 HOPE_REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-HOPE_ROOT=$(dirname "$HOPE_REPO")
+HOPE_ROOT="$(dirname "$HOPE_REPO")/others"
+[ -d "$HOPE_ROOT" ] || HOPE_ROOT=$(dirname "$HOPE_REPO")
 HOPE_PYTHON="$HOPE_ROOT/envs/hope/bin/python"
 export HOPE_REPO HOPE_ROOT HOPE_PYTHON
 

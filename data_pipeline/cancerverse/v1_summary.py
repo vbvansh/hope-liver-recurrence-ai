@@ -389,7 +389,7 @@ def pictures(release, backup, manifest, lesions, dec, seed=0):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--project", default=os.path.abspath(os.path.join(HERE, "..", "..", "..")))
+    ap.add_argument("--project", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "others")))
     ap.add_argument("--release", default=None, help="default <project>/processed/cancerverse_v1")
     ap.add_argument("--backup", default=None, help="default <project>/processed/cancerverse_v1_replaced_2026-12-09")
     ap.add_argument("--workers", type=int, default=4)

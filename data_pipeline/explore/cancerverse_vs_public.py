@@ -121,7 +121,7 @@ def cancerverse(root):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--root", default=os.path.abspath(os.path.join(here, "..", "..", "..")))
+    ap.add_argument("--root", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(here, "..", "..", "..", "others")))
     args = ap.parse_args()
     pub = ours(args.root)
     cv, pairs, extra = cancerverse(args.root)

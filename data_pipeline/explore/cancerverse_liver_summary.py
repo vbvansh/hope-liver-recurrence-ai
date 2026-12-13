@@ -53,7 +53,7 @@ def table(series, name):
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--root", default=os.path.abspath(os.path.join(here, "..", "..", "..")))
+    ap.add_argument("--root", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(here, "..", "..", "..", "others")))
     ap.add_argument("--masks-dir", help="mask results folder (default <root>/outputs/cancerverse/liver_masks)")
     args = ap.parse_args()
     mdir = args.masks_dir or os.path.join(args.root, "outputs", "cancerverse", "liver_masks")
