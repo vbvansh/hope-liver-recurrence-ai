@@ -1,0 +1,83 @@
+# EXP-011: Longitudinal: does the earlier scan help find new liver tumours? (011a pair benchmark, 011b current vs current + earlier scan)
+
+| Field | Value |
+|---|---|
+| ID | EXP-011 (runs EXP-011a = data, EXP-011b = models) |
+| Owner | data-lead |
+| Status | running (011a step 1 done 2026-12-14; steps 2–5 next) <!-- planned / running / done / failed / abandoned --> |
+| Started / finished | 2026-12-14 / – |
+| Parent experiment | EXP-007 (tuned nnU-Net ResEnc M, the detector EXP-011b reuses) |
+| Data | CancerVerse v1 (HCC, 522 patients) + v2 (all other liver-outline patients, 2,684, added batch by batch); standardised scans, 1 × 1 × 1 mm |
+| Phases used | one contrast phase per visit (CancerVerse); main set portal-venous on both dates |
+| Split evaluated | patient split inherited from CancerVerse v1 / v2 (every pair of a patient in that patient's split) |
+| Code commit | see git log of this folder |
+| Job IDs | – |
+
+## 1. Question and hypothesis
+
+On a follow-up CT, does showing the model the patient's earlier CT (aligned onto the current one) help it find **new** liver tumours, and for which sizes? Expected: a gain for small new tumours and fewer false alarms on unchanged findings; possibly no gain for large tumours.
+
+## 2. What changes compared with the parent
+
+EXP-011a builds the benchmark (no model). EXP-011b trains the same nnU-Net twice with one change: input = current scan only vs current scan + aligned earlier scan (2 channels).
+
+## 3. Setup
+
+| Item | Value |
+|---|---|
+| Pairs (011a step 1, `make_pairs.py`) | consecutive distinct dates of a patient (D1); sets: `main` = both scans with a counted tumour, both portal-venous (D2); `other_phase` = both with tumour, other phases (extra table); `prior_not_outlined` and `prior_fragments_only` = exploratory (D3, an empty mask is not proof of no tumour); `not_used` = later scan without labels |
+| Alignment (011a step 2, to build) | earlier scan onto the current one: liver-centre shift + affine + B-spline (elastix, the release's phase-registration map) inside the current liver + 20 mm (D5); quality: liver Dice, inside-liver edge agreement, coverage; flagged pairs → pictures |
+| Labels (011a step 4, to build) | per current tumour: new (> 10 mm from every aligned earlier tumour, inside the covered area), already there (IoU ≥ 0.1 or overlap ≥ 10 % of the smaller), unsure (neutral); label map 1 new / 2 already there / 3 unsure-ignore, so scorer 1.3 scores "new" directly (D4; frozen after the label pictures) |
+| Detector (011b) | nnU-Net ResEnc M as in EXP-005 / 007 (one phase per input), trained twice on the same training pairs |
+| Storage | warped earlier scans for the main set only (≈ 20 GB), transforms for all pairs (D7) |
+
+Plan with all choices: `docs/notes/2026-12-14_exp011a_pair_benchmark_plan.md` (team notes, not in git).
+
+## 4. How to run
+
+```
+# step 1 (login node, seconds): pair list -> outputs/experiments/EXP-011a/pairs/, summary copied to results/
+python -I experiments/EXP-011_longitudinal-new-tumours/make_pairs.py --card experiments/EXP-011_longitudinal-new-tumours
+```
+
+## 5. Evaluation
+
+| Item | Value |
+|---|---|
+| **Positive class (fixed team rule, 14 Dec 2026; scorer 1.3)** | **Lesion level: malignant lesions only (class 1). Haemangiomas (class 2) and ignore regions (class 3) are neutral. Patient level: malignant diagnosis vs others.** For EXP-011: class 1 = **new** tumours, class 2 = already there (neutral), class 3 = unsure / ignore; second line: all current tumours (`--positive 1,2`) |
+| Evaluation code and version | `evaluation/scorer.py` 1.3 |
+| Lesion matching rule (fixed team rule, 26 Nov 2026) | A candidate hits a lesion when their 3D masks have IoU ≥ 0.1, matched one-to-one |
+| FROC points | 1/8, 1/4, 1/2, 1, 2, 4, 8 false positives per pair |
+| Size strata | < 10, 10–19, 20–29, ≥ 30 mm (native scan, voxel centres) |
+| Ignore regions | class 3 never counted as true or false positive |
+
+## 6. Results
+
+**011a step 1 (2026-12-14): pair list**, CancerVerse v1 (v2 added after each batch): 1,222 pairs of consecutive dates in 522 patients:
+
+| Set | Pairs | Patients | train / val / test | Tumours on the later scans |
+|---|---|---|---|---|
+| main (PV → PV, tumours on both) | 250 | 104 | 166 / 51 / 33 | 1,235 |
+| other_phase | 355 | 169 | 260 / 25 / 70 | 1,510 |
+| prior_not_outlined (exploratory) | 161 | 116 | 121 / 15 / 25 | 563 |
+| prior_fragments_only (exploratory) | 12 | 12 | 9 / 2 / 1 | 26 |
+| not_used (later scan without labels) | 444 | – | – | – |
+
+Full table: `results/EXP-011a_pairs_summary.md`. Time between the scans in the main set: median 88 days (IQR 56–120).
+
+## 7. What we learned
+
+The HCC main set alone is small (33 test pairs): EXP-011b needs the v2 pairs (≈ 1,300 more portal-venous pairs, mostly metastases) for training and a larger test set; HCC stays a separately reported subgroup.
+
+## 8. Next step
+
+011a step 2: align the earlier scan onto the current one, tested on 3 pairs, then an array job for the v1 pairs; alignment pictures for the data lead.
+
+## 9. Files
+
+- `make_pairs.py`: step 1 (pair list)
+- `results/EXP-011a_pairs_summary.md`: counts per set and split
+- Big files stay on the cluster: `outputs/experiments/EXP-011a/` (pairs.csv with ids, later the aligned pairs)
+
+---
+Before committing this card: no patient IDs, no private paths, user names or host names, no images or per-case tables.
