@@ -18,7 +18,12 @@ split_summary.md (counts only); outputs/cancerverse/subsets/v1_hcc_all.csv (cv_i
 n_lesions, size_bytes, sha256) for data_pipeline/jobs/cancerverse_download.sh. Patient and scan ids stay on disk
 (licence CC BY-NC-ND 4.0: research only, no redistribution). Login node, ~2 min (Hugging Face metadata API).
 
-Usage: python -I data_pipeline/cancerverse/v1_list.py [--root <project path>]
+Version 2 (decided 30 Nov 2026, built from 14 Dec 2026): --version v2 lists every OTHER liver-outline patient (not HCC:
+metastases, ICC, other cancers, no code), with the same split rule, into outputs/cancerverse/v2_general/ (+ the column
+icd_group) and subsets/v2_general_all.csv, and cuts it into download batches of about --batch-gb GB (whole patients,
+in patient order) as subsets/v2_batch_<k>.csv, because the raw scans do not fit the free storage at once.
+
+Usage: python -I data_pipeline/cancerverse/v1_list.py [--root <project path>] [--version v1|v2] [--batch-gb 190]
 """
 import argparse
 import os
@@ -58,10 +63,15 @@ def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--root", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(here, "..", "..", "..", "others")))
+    ap.add_argument("--version", choices=["v1", "v2"], default="v1", help="v1 = HCC (default), v2 = every other liver-outline patient")
+    ap.add_argument("--batch-gb", type=float, default=190.0, help="v2 only: download batch size")
     args = ap.parse_args()
     cvo = os.path.join(args.root, "outputs", "cancerverse")
     lp = pd.read_csv(os.path.join(cvo, "liver_masks", "liver_patients.csv"))
-    hcc = set(lp.loc[lp["icd_group"] == "HCC (C22.0)", P])
+    is_hcc = lp["icd_group"] == "HCC (C22.0)"
+    hcc = set(lp.loc[is_hcc if args.version == "v1" else ~is_hcc, P])   # the patient set of this version
+    group = dict(zip(lp[P], lp["icd_group"]))
+    name = "v1_hcc" if args.version == "v1" else "v2_general"
     meta = pd.read_csv(os.path.join(args.root, "data", "CancerVerse", "metadata", "CancerVerse_dataset_metadata.csv"),
                        usecols=[ID, P, "phase", "exam_date"], low_memory=False)
     meta = meta[meta[P].isin(hcc)].copy()
@@ -98,7 +108,7 @@ def main():
     meta["sha256"] = meta[ID].map(lambda c: info.get(c, (0, ""))[1])
     missing = int((meta["size_bytes"] == 0).sum())
 
-    out = os.path.join(cvo, "v1_hcc")
+    out = os.path.join(cvo, name)
     os.makedirs(out, exist_ok=True)
     meta = meta.sort_values([P, "date", ID])
     meta["date"] = meta["date"].dt.strftime("%Y-%m-%d")
@@ -110,12 +120,29 @@ def main():
     pts["stratum"] = pts["patient"].map(strata)
     pts["scan_dates"] = pts["patient"].map(ndates).fillna(0).astype(int)
     pts["course"] = pts["patient"].map(seq).fillna("")
+    if args.version == "v2":
+        pts["icd_group"] = pts["patient"].map(group)
     pts.to_csv(os.path.join(out, "patients.csv"), index=False)
     meta.rename(columns={ID: "cv_id", P: "patient"})[
         ["cv_id", "patient", "date", "phase", "outlined", "n_lesions", "size_bytes", "sha256"]].to_csv(
-        os.path.join(cvo, "subsets", "v1_hcc_all.csv"), index=False)
+        os.path.join(cvo, "subsets", name + "_all.csv"), index=False)
+    batches = []
+    if args.version == "v2":   # whole patients, in patient order, about --batch-gb GB each
+        size = meta.groupby(P)["size_bytes"].sum()
+        k, acc, of = 1, 0.0, {}
+        for p in sorted(size.index):
+            if acc > 0 and acc + size[p] / 1e9 > args.batch_gb:
+                k, acc = k + 1, 0.0
+            of[p] = k
+            acc += size[p] / 1e9
+        sub = meta.rename(columns={ID: "cv_id", P: "patient"})
+        for b in range(1, k + 1):
+            part = sub[sub["patient"].map(of) == b]
+            part[["cv_id", "patient", "date", "phase", "outlined", "n_lesions", "size_bytes", "sha256"]].to_csv(
+                os.path.join(cvo, "subsets", "v2_batch_%d.csv" % b), index=False)
+            batches.append((b, part["patient"].nunique(), len(part), part["size_bytes"].sum() / 1e9))
 
-    lines = ["# CancerVerse version 1 (HCC): scans and patient split (counts only)", "",
+    lines = ["# CancerVerse version %s: scans and patient split (counts only)" % ("1 (HCC)" if args.version == "v1" else "2 (all other liver-outline patients)"), "",
              "Patients %d, CT scans %d (outlined %d, not outlined %d, mask not read %d, no date %d), %.1f GB%s." % (
                  len(hcc), len(meta), int(meta["outlined"].sum()), int((~meta["outlined"] & meta["mask_read"]).sum()),
                  int((~meta["mask_read"]).sum()), int(meta["date"].isna().sum()), meta["size_bytes"].sum() / 1e9,
@@ -136,6 +163,11 @@ def main():
                                                                     for n, _ in SPLITS)))
     lines += ["", "Phases: " + ", ".join("%s %d" % kv for kv in meta["phase"].fillna("not recorded")
                                          .value_counts().items()), ""]
+    if args.version == "v2":
+        lines += ["| Cancer group (ICD-10) | Patients |", "|---|---|"]
+        lines += ["| %s | %d |" % kv for kv in pts["icd_group"].value_counts().items()]
+        lines += ["", "| Download batch | Patients | Scans | GB |", "|---|---|---|---|"]
+        lines += ["| %d | %d | %d | %.1f |" % t for t in batches] + [""]
     with open(os.path.join(out, "split_summary.md"), "w") as f:
         f.write("\n".join(lines))
     print("\n".join(lines))
