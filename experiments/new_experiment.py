@@ -89,7 +89,7 @@ def main():
     row = {name: "" for name in header}
     row.update({"exp_id": exp_id, "title": args.title, "owner": args.owner, "status": "planned",
                 "date_started": today, "parent": args.parent, "data_release": "v1.1",
-                "split_evaluated": "validation", "positive_class": "malignant + haemangioma (as released)",
+                "split_evaluated": "validation", "positive_class": "malignant only (haemangioma neutral)",
                 "card": folder_name + "/README.md"})
     with open(tracker, "a", newline="", encoding="utf-8") as f:
         csv.DictWriter(f, fieldnames=header, lineterminator="\n").writerow(row)

@@ -5,9 +5,11 @@ What: compares a model's candidates (per case: a candidate-ID map on the release
 candidate) with the release truth and writes FROC by lesion size, sensitivity at fixed false positives per case,
 average precision, patient-level AUROC and bootstrap 95 % confidence intervals.
 
-Fixed team rules (CLAUDE.md, STANDARD.md "Evaluation convention", PLAN.md decisions of 26 Nov 2026):
-  * Targets = every lesion numbered in lesion_instances.nii.gz whose class is in --positive (default 1,2 =
-    malignant + haemangioma, as released). Ignore regions (lesion_label 3; plus any non-positive class) are neutral.
+Fixed team rules (CLAUDE.md, STANDARD.md "Evaluation convention", PLAN.md decisions of 26 Nov and 14 Dec 2026):
+  * Targets = every lesion numbered in lesion_instances.nii.gz whose class is in --positive. Since 1.3 (14 Dec 2026)
+    the default is 1 = malignant lesions only: haemangiomas (class 2) are neutral like ignore regions (a detection on
+    one is neither a hit nor a false alarm). --positive 1,2 gives the 26 Nov 2026 rule (malignant + haemangioma, as
+    released; scorer 1.0-1.2). Neutral regions = lesion_label 3 plus every class not in --positive.
   * A candidate HITS a lesion when their 3D masks have IoU >= 0.1 (--iou). Matching is one-to-one and greedy in
     descending score: each candidate takes the unmatched lesion with the highest IoU >= 0.1. A candidate that only
     overlaps an already-found lesion is a false positive (duplicate).
@@ -66,7 +68,7 @@ STRATA = ["<10", "10-19", "20-29", ">=30"]
 GROUPS = {"<10": ["<10"], "10-19": ["10-19"], "20-29": ["20-29"], ">=30": [">=30"], "<20": ["<10", "10-19"],
           "all": STRATA + ["unknown"]}
 NEGATIVE_DIAGNOSES = {"HH", "CN"}
-SCORER_VERSION = "1.2 (2026-11-30)"
+SCORER_VERSION = "1.3 (2026-12-14)"   # 1.3: default targets = class 1 only (haemangioma neutral); 1.2: patient decision
 
 
 def stratum(d):
@@ -311,7 +313,8 @@ def main():
     ap.add_argument("--cases", required=True, help="text file, one case id per line")
     ap.add_argument("--pred", required=True, help="folder with <case>_candidates.nii.gz and scores.csv")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--positive", default="1,2", help="lesion classes that are targets (team rule: 1,2)")
+    ap.add_argument("--positive", default="1", help="lesion classes that are targets (team rule since 14 Dec 2026: "
+                    "1 = malignant only, haemangioma neutral; 1,2 = the 26 Nov 2026 rule)")
     ap.add_argument("--iou", type=float, default=0.1, help="hit threshold (team rule: 0.1)")
     ap.add_argument("--bootstrap", type=int, default=1000)
     ap.add_argument("--threshold", type=float, default=0.5,
@@ -423,8 +426,10 @@ def main():
         status_counts[r["status"]] = status_counts.get(r["status"], 0) + 1
     lines = ["# Scorer results", "",
              "Scorer %s · cases %d (%d without candidate file) · targets: classes %s · hit: IoU >= %g, one-to-one · "
-             "neutral: ignore regions · bootstrap %d" % (SCORER_VERSION, len(cases), missing,
-                                                         ",".join(map(str, sorted(positive))), args.iou, args.bootstrap),
+             "neutral: %s · bootstrap %d" % (SCORER_VERSION, len(cases), missing,
+                                             ",".join(map(str, sorted(positive))), args.iou,
+                                             " + ".join(["ignore regions"] + ["class %d" % c for c in (1, 2) if c not in positive]),
+                                             args.bootstrap),
              "", "Candidates: " + ", ".join("%s %d" % kv for kv in sorted(status_counts.items())), ""]
     for mode, title in (("main", "Main (Plan v2 'unverifiable' rule off)"),
                         ("unverifiable", "With the 'unverifiable' rule (unmatched < 10 mm on MCT-LTDiag / LiTS not counted)")):

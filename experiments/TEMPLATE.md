@@ -45,7 +45,7 @@ cd <project path>/hope-liver-recurrence-ai
 
 | Item | Value |
 |---|---|
-| **Positive class (fixed team rule, 26 Nov 2026)** | **Lesion level: every lesion numbered in `lesion_instances.nii.gz`, i.e. malignant (class 1) and haemangioma (class 2), as released. Ignore regions (class 3) are neutral: a detection on them is neither a hit nor a false alarm. Patient level: malignant diagnosis vs others (haemangioma patients and controls are negatives).** <!-- If this experiment adds a "malignant only" line, label those numbers clearly. --> |
+| **Positive class (fixed team rule, 14 Dec 2026; scorer 1.3)** | **Lesion level: malignant lesions only (class 1). Haemangiomas (class 2) and ignore regions (class 3) are neutral: a detection on them is neither a hit nor a false alarm. Patient level: malignant diagnosis vs others (haemangioma patients and controls are negatives).** <!-- Earlier rule (26 Nov 2026, scorer 1.0-1.2): malignant + haemangioma as released (--positive 1,2); label any such line clearly. --> |
 | Evaluation code and version | |
 | Lesion matching rule (fixed team rule, 26 Nov 2026) | A candidate hits a lesion when their 3D masks have IoU ≥ 0.1, matched one-to-one (extra candidates on a found lesion are false positives) |
 | FROC points | 1/8, 1/4, 1/2, 1, 2, 4, 8 false positives per case |

@@ -7,7 +7,9 @@ status (hit, duplicate, near-miss below IoU 0.1, neutral on an ignore region, fa
 FROC points, FROC means, AP and patient AUROC against values worked out by hand, in both modes and with
 targets = malignant only; since 1.1 also the operating point (recall / precision / F1 / Dice at 0.5), the best-F1
 threshold and the patient_scores.csv input; since 1.2 patient sensitivity / specificity and the best patient
-threshold. Also runs the command-line scorer end to end and checks
+threshold; since 1.3 (14 Dec 2026) the default targets = malignant only (haemangioma neutral), checked by hand
+in memory and on the command line, with --positive 1,2 still reproducing the 1.2 numbers. Also runs the command-line
+scorer end to end and checks
 candidates_from_nnunet (candidates, patient score, resume).
 
 Usage: python -I evaluation/test_scorer.py <empty temporary folder>   (prints PASS / raises on failure)
@@ -162,16 +164,32 @@ def main():
     m1 = S.metrics(case_data(A, B, {1}))
     assert m1["main"]["froc"]["all"]["lesions"] == 1
     close(m1["main"]["froc"]["all"]["froc_mean"], 1.0)
+    # 1.3 rule (default targets = class 1), by hand: c7 lies wholly inside the haemangioma -> neutral; c5 touches it
+    # with 8 of 216 voxels (3.7 %, IoU 8 / 424 = 0.019) -> still a false positive (unverifiable on MCT, < 10 mm)
+    _, crows1, _ = S.match_case(A[0], A[1], A[2].astype(np.int64), A[3], {1}, 0.1, "MCT-LTDiag", True)
+    st1 = {r["candidate"]: r["status"] for r in crows1}
+    assert st1 == {1: "TP", 2: "neutral", 3: "unverifiable", 4: "FP_duplicate", 5: "unverifiable", 7: "neutral"}, st1
+    close(m1["main"]["ap"], 1.0)                      # the one target is ranked first
+    # operating point 0.5: found L1 (1 / 1); false positives c3, c4, c5 (A) + c1 (B) = 4 -> precision 0.2, F1 1/3;
+    # Dice case A: answer c1 256 + c3 64 + c4 256 + c5 216 - 8 (inside the now-neutral haemangioma) = 784 voxels,
+    # target L1 512, overlap 512 -> 1024 / 1296; pooled with case B's 1000 answer voxels -> 1024 / 2296
+    o1 = S.metrics(case_data(A, B, {1}), thr=0.5)["op"]
+    assert (o1["found"], o1["lesions"], o1["fp"]) == (1, 1, 4), o1
+    close(o1["recall"], 1.0); close(o1["precision"], 0.2); close(o1["f1"], 1 / 3)
+    close(o1["dice_case_mean"], 1024 / 1296); close(o1["dice_pooled"], 1024 / 2296); close(o1["dice_found_mean"], 2 / 3)
+    bt1, bf1 = S.best_f1_threshold(case_data(A, B, {1}))
+    close(bt1, 0.9); close(bf1, 1.0)
 
     # AUROC with ties and one class
     close(S.auroc([0.2, 0.2, 0.9], [False, True, True]), 0.75)
     assert S.auroc([0.1, 0.2], [True, True]) != S.auroc([0.1, 0.2], [True, True])  # NaN
 
     # command line, end to end
+    # (1) the 26 Nov rule (--positive 1,2) still gives the 1.2 numbers
     out = os.path.join(tmp, "out")
     r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "scorer.py"), "--release", rel, "--cases",
-                        os.path.join(tmp, "cases.txt"), "--pred", pred, "--out", out, "--bootstrap", "50"],
-                       capture_output=True, text=True)
+                        os.path.join(tmp, "cases.txt"), "--pred", pred, "--out", out, "--bootstrap", "50",
+                        "--positive", "1,2"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     with open(os.path.join(out, "metrics.csv")) as fh:
         row = next(csv.DictReader(fh))
@@ -180,13 +198,30 @@ def main():
                                                                           round(1040 / 1520, 4))
     import json
     assert json.load(open(os.path.join(out, "settings.json")))["patient_score"].startswith("highest candidate")
+    # (2) the default since 1.3 = malignant only, haemangioma neutral (values by hand above)
+    out13 = os.path.join(tmp, "out13")
+    r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "scorer.py"), "--release", rel, "--cases",
+                        os.path.join(tmp, "cases.txt"), "--pred", pred, "--out", out13, "--bootstrap", "20"],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    with open(os.path.join(out13, "metrics.csv")) as fh:
+        row13 = next(csv.DictReader(fh))
+    close(float(row13["val_froc_mean_all"]), 1.0); close(float(row13["val_ap_all"]), 1.0)
+    close(float(row13["val_f1_at_thr"]), round(1 / 3, 4)); close(float(row13["val_dice_case_mean"]), round(1024 / 1296, 4))
+    st13 = json.load(open(os.path.join(out13, "settings.json")))
+    assert st13["positive"] == [1] and st13["scorer_version"].startswith("1.3"), st13
+    with open(os.path.join(out13, "lesions.csv")) as fh:
+        assert [r2["class"] for r2 in csv.DictReader(fh)] == ["1"]                 # the haemangioma is not a target
+    with open(os.path.join(out13, "candidates.csv")) as fh:
+        assert sum(r2["status"] == "neutral" for r2 in csv.DictReader(fh)) == 2     # c2 (ignore) + c7 (haemangioma)
+    assert "neutral: ignore regions + class 2" in open(os.path.join(out13, "summary.md")).read()
     # with the model's own patient scores (case A 0.2 < control 0.4) the AUROC must follow them: 0.0
     with open(os.path.join(pred, "patient_scores.csv"), "w", newline="") as fh:
         fh.write("case_id,score\nMCT-LTDiag_A,0.2\nPLC-CECT_B,0.4\n")
     out2 = os.path.join(tmp, "out2")
     r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "scorer.py"), "--release", rel, "--cases",
-                        os.path.join(tmp, "cases.txt"), "--pred", pred, "--out", out2, "--bootstrap", "20"],
-                       capture_output=True, text=True)
+                        os.path.join(tmp, "cases.txt"), "--pred", pred, "--out", out2, "--bootstrap", "20",
+                        "--positive", "1,2"], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
     with open(os.path.join(out2, "metrics.csv")) as fh:
         row2 = next(csv.DictReader(fh))
@@ -238,7 +273,8 @@ def main():
     assert all(np.nanmax(np.abs(d)) < 1e-12 for d in diffs.values() if np.isfinite(d).any())
     assert all(va[k] == vb[k] or va[k] != va[k] for k in va)
     assert all(CP.boot_p(d) == 1.0 for d in diffs.values() if (d == d).any())
-    print("PASS: scorer statuses, FROC points and means (both modes), AP, AUROC, malignant-only targets, "
+    print("PASS: scorer statuses, FROC points and means (both modes), AP, AUROC, malignant-only targets (1.3 default: "
+          "statuses, AP, operating point, Dice, best F1, command line; --positive 1,2 = 1.2 numbers), "
           "operating point (recall / precision / F1 / Dice), best-F1 threshold, patient_scores.csv, patient "
           "sensitivity / specificity and best patient threshold, command line, "
           "candidate converter (candidates, patient score, resume), paired comparison (McNemar, self-comparison)")
