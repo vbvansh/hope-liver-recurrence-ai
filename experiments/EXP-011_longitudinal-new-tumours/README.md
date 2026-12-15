@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-011 (runs EXP-011a = data, EXP-011b = models) |
 | Owner | data-lead |
-| Status | running (011a steps 1–2 done 2026-12-14 / 15; steps 3–5 next) <!-- planned / running / done / failed / abandoned --> |
+| Status | running (011a steps 1–4 done 2026-12-14 / 15; step 5 = the data lead's label check) <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-14 / – |
 | Parent experiment | EXP-007 (tuned nnU-Net ResEnc M, the detector EXP-011b reuses) |
 | Data | CancerVerse v1 (HCC, 522 patients) + v2 (all other liver-outline patients, 2,684, added batch by batch); standardised scans, 1 × 1 × 1 mm |
@@ -75,6 +75,8 @@ Full table: `results/EXP-011a_pairs_summary.md`. Time between the scans in the m
 | prior_fragments_only | 12 | 0.794 → 0.926 | 0.842 | 0.045 → 0.402 | 2 |
 
 Picture check by the data lead: the flagged pairs + 20 random main pairs.
+
+**011a step 4 (2026-12-15): labels of the later scan's tumours** (`label_tumours.py`, rule D4; after the data lead's alignment grades: 7 of 52 pictures poor): main set 250 pairs, 1,235 tumours: **new 389** (< 10 mm 213, 10–19 136, 20–29 30, ≥ 30 10), already there 675, unsure 171 (132 within 10 mm of an earlier tumour without real overlap, 29 touching an earlier ignore region, 9 in poorly aligned pairs, 1 not covered). Test: 33 pairs, 65 new tumours in 12 pairs. Already-there tumours: volume ratio later / earlier median 0.98. Full table: `results/EXP-011a_labels_summary.md`. Step 5: 30 label pictures (training / validation pairs only) for the data lead's check before the rule is frozen.
 
 ## 7. What we learned
 
