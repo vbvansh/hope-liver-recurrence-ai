@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-011 (runs EXP-011a = data, EXP-011b = models) |
 | Owner | data-lead |
-| Status | running (011a step 1 done 2026-12-14; steps 2–5 next) <!-- planned / running / done / failed / abandoned --> |
+| Status | running (011a steps 1–2 done 2026-12-14 / 15; steps 3–5 next) <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-14 / – |
 | Parent experiment | EXP-007 (tuned nnU-Net ResEnc M, the detector EXP-011b reuses) |
 | Data | CancerVerse v1 (HCC, 522 patients) + v2 (all other liver-outline patients, 2,684, added batch by batch); standardised scans, 1 × 1 × 1 mm |
@@ -64,6 +64,17 @@ python -I experiments/EXP-011_longitudinal-new-tumours/make_pairs.py --card expe
 | not_used (later scan without labels) | 444 | – | – | – |
 
 Full table: `results/EXP-011a_pairs_summary.md`. Time between the scans in the main set: median 88 days (IQR 56–120).
+
+**011a step 2 (2026-12-15): alignment of the earlier scan onto the later one** (`align_pairs.py`, `align_pairs.sh`): 776 of 778 v1 pairs aligned (2 elastix failures, both in prior_not_outlined); the re-applied transform equals elastix's own result (0.0 HU) in every pair.
+
+| Set | Pairs | Liver Dice: after the start shift → final (median) | Final, 10th percentile | Edge agreement inside the liver (median) | Flagged (Dice < 0.85 or coverage < 0.8) |
+|---|---|---|---|---|---|
+| main | 250 | 0.877 → 0.970 | 0.949 | 0.157 → 0.672 | 3 |
+| other_phase | 355 | 0.865 → 0.961 | 0.897 | 0.118 → 0.549 | 21 |
+| prior_not_outlined | 159 | 0.869 → 0.966 | 0.926 | 0.128 → 0.615 | 6 |
+| prior_fragments_only | 12 | 0.794 → 0.926 | 0.842 | 0.045 → 0.402 | 2 |
+
+Picture check by the data lead: the flagged pairs + 20 random main pairs.
 
 ## 7. What we learned
 
