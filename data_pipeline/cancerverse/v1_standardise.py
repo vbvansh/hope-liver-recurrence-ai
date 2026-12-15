@@ -18,7 +18,13 @@ Outputs: <out>/cases/<cv_id>/{image.nii.gz, liver.nii.gz, [lesion_label.nii.gz, 
 (case.json last, so a finished scan is skipped on rerun) and <out>/qc/{scans,lesions}_task_<k>.csv. No healthy-liver
 masks (B6). Logs: counts only.
 
+Version 2 (14 Dec 2026): --version v2 --batch B standardises the scans of CancerVerse v2 (all other liver-outline
+patients; list outputs/cancerverse/v2_general/scans.csv) that belong to download batch B
+(outputs/cancerverse/subsets/v2_batch_B.csv) into processed/cancerverse_v2/ with the same rules; the qc tables are
+named scans_b<B>_task_<k>.csv / lesions_b<B>_task_<k>.csv. Version 1 is unchanged (the default).
+
 Usage: python -I v1_standardise.py --task K [--per-task 25] [--out processed/cancerverse_v1] [--only cv_id ...]
+       python -I v1_standardise.py --version v2 --batch B --task K
 """
 import argparse
 import csv
@@ -38,6 +44,9 @@ import components as C  # noqa: E402
 import standardise as ST  # noqa: E402  (crop_grid, to_hu, resample, on_grid_of, repo_commit, constants)
 
 FRAG_SLICES, FRAG_MM = 1, 5.0
+# version -> (list folder under outputs/cancerverse, release folder under processed, release name in case.json)
+VERSIONS = {"v1": ("v1_hcc", "cancerverse_v1", "cancerverse_v1 (HCC)"),
+            "v2": ("v2_general", "cancerverse_v2", "cancerverse_v2 (general: all other liver-outline patients)")}
 SCAN_FIELDS = ["cv_id", "patient", "split", "date", "day", "phase", "outlined", "status", "native_shape", "native_spacing_mm",
                "orientation", "grid_size", "liver_ml_grid", "lesions_native", "fragments_native", "lesions_on_grid",
                "lesions_not_on_grid", "seconds"]
@@ -92,7 +101,7 @@ def in_crop_share(idx, affine, box):
     return float(np.all((lps >= lo) & (lps <= hi), axis=1).mean())
 
 
-def one(scan, project, out, commit):
+def one(scan, project, out, commit, release_name=VERSIONS["v1"][2]):
     t0 = time.time()
     cv = scan["cv_id"]
     d = os.path.join(out, "cases", cv)
@@ -136,7 +145,7 @@ def one(scan, project, out, commit):
             les_rows.append({**{k: base[k] for k in ("cv_id", "patient", "split")}, **{k: c[k] for k in LES_FIELDS if k in c},
                              "volume_ml": round(c["volume_mm3"] / 1000.0, 3), "size_stratum": stratum(c["inplane_max_diameter_mm"]),
                              "on_grid": (c["lesion_id"] in present) if c["class"] == 1 else "", "in_crop_share": round(share, 3)})
-    info = {**base, "dataset": "CancerVerse", "release": "cancerverse_v1 (HCC)", "licence": "CC BY-NC-ND 4.0 (research only, no redistribution)",
+    info = {**base, "dataset": "CancerVerse", "release": release_name, "licence": "CC BY-NC-ND 4.0 (research only, no redistribution)",
             "label_status": ("outlined: 1 liver tumour, 3 ignore (fragments)" if base["outlined"]
                              else "not outlined: no lesion files; unknown, never tumour-free"),
             "native": {"shape": row["native_shape"], "spacing_mm": row["native_spacing_mm"], "orientation": row["orientation"]},
@@ -156,13 +165,24 @@ def one(scan, project, out, commit):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--project", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "others")))
-    ap.add_argument("--out", default=None, help="default <project>/processed/cancerverse_v1")
+    ap.add_argument("--version", choices=sorted(VERSIONS), default="v1")
+    ap.add_argument("--batch", type=int, default=0, help="v2: download batch (subsets/v2_batch_<B>.csv); required for v2")
+    ap.add_argument("--out", default=None, help="default <project>/processed/cancerverse_<version>")
     ap.add_argument("--task", type=int, default=1)
     ap.add_argument("--per-task", type=int, default=25)
     ap.add_argument("--only", nargs="*", help="these cv_ids only (tests)")
     args = ap.parse_args()
-    out = args.out or os.path.join(args.project, "processed", "cancerverse_v1")
-    scans = list(csv.DictReader(open(os.path.join(args.project, "outputs", "cancerverse", "v1_hcc", "scans.csv"))))
+    list_dir, rel_dir, rel_name = VERSIONS[args.version]
+    out = args.out or os.path.join(args.project, "processed", rel_dir)
+    scans = list(csv.DictReader(open(os.path.join(args.project, "outputs", "cancerverse", list_dir, "scans.csv"))))
+    if args.version != "v1":
+        if args.batch < 1:
+            sys.exit("--batch is required for %s" % args.version)
+        bfile = os.path.join(args.project, "outputs", "cancerverse", "subsets", "%s_batch_%d.csv" % (args.version, args.batch))
+        keep = set(r["cv_id"] for r in csv.DictReader(open(bfile)))
+        scans = [s for s in scans if s["cv_id"] in keep]
+        if len(scans) != len(keep):
+            sys.exit("batch list and scan list disagree: %d vs %d scans" % (len(keep), len(scans)))
     if args.only:
         chunk = [s for s in scans if s["cv_id"] in set(args.only)]
     else:
@@ -175,7 +195,7 @@ def main():
         if os.path.exists(cj):
             continue
         try:
-            r, ls = one(s, args.project, out, commit)
+            r, ls = one(s, args.project, out, commit, rel_name)
         except Exception as e:  # unreadable file etc.: recorded, the task goes on
             r, ls = {k2: s[k2] for k2 in ("cv_id", "patient", "split", "date", "day", "phase", "outlined")}, []
             r["status"] = "failed: %s: %s" % (type(e).__name__, str(e)[:200])
@@ -186,6 +206,8 @@ def main():
             k, len(chunk), r.get("phase", ""), "outlined" if s["outlined"] == "True" else "not outlined",
             r["status"].split(":")[0], r.get("lesions_native", "-"), r.get("fragments_native", "-"), r.get("seconds", "-")), flush=True)
     tag = "task_%04d" % args.task if not args.only else "only_%d" % os.getpid()
+    if args.version != "v1":
+        tag = "b%d_%s" % (args.batch, tag)
     for name, rows, fields in (("scans", srows, SCAN_FIELDS), ("lesions", lrows, LES_FIELDS)):
         p = os.path.join(out, "qc", "%s_%s.csv" % (name, tag))
         with open(p, "a", newline="") as f:

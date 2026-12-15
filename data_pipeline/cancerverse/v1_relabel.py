@@ -19,8 +19,14 @@ pictures (keep 4 giant outlines inside the crop, ignore 77). Same approach as re
 
 Outputs: the changed case files in place, backups in <backup>/cases/, <release>/qc/relabel_log.csv (one row per scan).
 Logs: counts only.
+Version 2 (14 Dec 2026): --version v2 reads the decisions of every reviewed v2 batch
+(outputs/cancerverse/v2_general/outline_check/batch_*/decisions.csv, same columns: cv_id, lesion_id, decision) and the
+v2 standardisation tables (qc/lesions_b*_task_*.csv) of processed/cancerverse_v2; backups in
+processed/cancerverse_v2_replaced_review/. Version 1 is unchanged (the default).
+
 Usage: python -I v1_relabel.py [--project P] [--release processed/cancerverse_v1] \
            [--backup processed/cancerverse_v1_replaced_2026-12-09] [--decisions <csv>] [--limit N]
+       python -I v1_relabel.py --version v2 --review-date 2026-12-DD
 """
 import argparse
 import csv
@@ -113,13 +119,28 @@ def main():
     ap.add_argument("--backup", default=None, help="default <project>/processed/cancerverse_v1_replaced_2026-12-09")
     ap.add_argument("--decisions", default=None)
     ap.add_argument("--limit", type=int, default=0, help="test: only the first N scans")
+    ap.add_argument("--version", choices=["v1", "v2"], default="v1")
+    ap.add_argument("--review-date", default="", help="v2: date of the data lead's picture review (case.json)")
     a = ap.parse_args()
-    release = a.release or os.path.join(a.project, "processed", "cancerverse_v1")
-    backup = a.backup or os.path.join(a.project, "processed", "cancerverse_v1_replaced_2026-12-09")
-    dec = pd.read_csv(a.decisions or os.path.join(a.project, "outputs", "cancerverse", "v1_hcc", "outline_check", "decisions.csv"))
+    if a.version == "v1":
+        release = a.release or os.path.join(a.project, "processed", "cancerverse_v1")
+        backup = a.backup or os.path.join(a.project, "processed", "cancerverse_v1_replaced_2026-12-09")
+        dec = pd.read_csv(a.decisions or os.path.join(a.project, "outputs", "cancerverse", "v1_hcc", "outline_check", "decisions.csv"))
+        pattern = "lesions_task_*.csv"
+    else:
+        if a.review_date:
+            REVIEW["date"] = a.review_date   # fallback; each batch's decisions.csv carries its own review date
+        release = a.release or os.path.join(a.project, "processed", "cancerverse_v2")
+        backup = a.backup or os.path.join(a.project, "processed", "cancerverse_v2_replaced_review")
+        files = [a.decisions] if a.decisions else sorted(glob.glob(os.path.join(
+            a.project, "outputs", "cancerverse", "v2_general", "outline_check", "batch_*", "decisions.csv")))
+        if not files:
+            raise SystemExit("no v2 decisions.csv found")
+        dec = pd.concat([pd.read_csv(f) for f in files])
+        pattern = "lesions_b*_task_*.csv"
     if not set(dec["decision"]) <= {"keep", "ignore"} or dec.duplicated(["cv_id", "lesion_id"]).any():
         raise SystemExit("decisions.csv: decisions must be keep / ignore, one row per lesion")
-    les = pd.concat([pd.read_csv(f, dtype=str) for f in sorted(glob.glob(os.path.join(release, "qc", "lesions_task_*.csv")))])
+    les = pd.concat([pd.read_csv(f, dtype=str) for f in sorted(glob.glob(os.path.join(release, "qc", pattern)))])
     les = les[les["class"] == "1"]
     scans = sorted(dec["cv_id"].unique())
     if a.limit:
@@ -130,6 +151,8 @@ def main():
         missing = set(int(v) for v in dec.loc[dec["cv_id"] == cv, "lesion_id"]) - set(lt)
         if missing:
             raise SystemExit("scan %d: reviewed lesion ids not in the standardisation table" % k)
+        if a.version == "v2" and "date" in dec.columns:
+            REVIEW["date"] = str(dec.loc[dec["cv_id"] == cv, "date"].iloc[0])
         log.append(relabel(cv, dec[dec["cv_id"] == cv], lt, release, backup))
         print("[%d/%d] kept %d, ignored %d (on the grid %d, %d voxels), tumours left %d" % (
             k, len(scans), log[-1]["kept"], log[-1]["ignored"], log[-1]["ignored_on_grid"], log[-1]["voxels_changed"],

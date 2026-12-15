@@ -14,7 +14,18 @@ for MCT-LTDiag stray pieces and TCIA segments; the data lead decides keep / igno
 
 Outputs: outputs/cancerverse/v1_hcc/outline_check/{items.csv (with ids), review_sheet.csv (number, measurements, your
 call, remarks), summary.md (counts only), pictures/check_NN.png (no ids)}.
-Usage: python -I v1_outline_check.py [--project <path>] [--limit N]
+Version 2 (14 Dec 2026): --version v2 --batch B checks the scans of CancerVerse v2 download batch B
+(processed/cancerverse_v2/qc/lesions_b<B>_task_*.csv) with the same rule, before that batch's raw CTs are deleted
+(the measurements and pictures need the native scan); output outputs/cancerverse/v2_general/outline_check/batch_<B>/,
+pictures check_b<B>_NNN.png. Version 1 is unchanged (the default).
+
+Decisions (v2, after the data lead's look at the pictures): --decide with --keep <numbers> (all others ignored) or
+--ignore <numbers> (all others kept) and --date writes <out>/decisions.csv (number, cv_id, lesion_id, decision,
+reviewed_by, date, where, giant, liver_share, distance_to_liver_mm, hu_kind: the columns of v1's decisions table) for
+cancerverse/v1_relabel.py --version v2. Numbers like 1-5,9.
+
+Usage: python -I v1_outline_check.py [--project <path>] [--limit N] [--version v2 --batch B]
+       python -I v1_outline_check.py --version v2 --batch B --decide --keep 4,17 --date 2026-12-DD
 """
 import argparse
 import csv
@@ -70,16 +81,62 @@ def panel(ct2, masks, box, aspect):
     return img
 
 
+def numbers(text):
+    out = set()
+    for part in filter(None, (text or "").split(",")):
+        lo, _, hi = part.partition("-")
+        out |= set(range(int(lo), int(hi or lo) + 1))
+    return out
+
+
+def decide(out, args):
+    """decisions.csv from the data lead's answers (picture numbers)."""
+    if (args.keep is None) == (args.ignore is None) or not args.date:
+        sys.exit("--decide needs exactly one of --keep / --ignore, and --date")
+    items = list(csv.DictReader(open(os.path.join(out, "items.csv"))))
+    listed = numbers(args.keep if args.keep is not None else args.ignore)
+    if not listed <= {int(r["number"]) for r in items}:
+        sys.exit("picture numbers not in items.csv: %s" % sorted(listed - {int(r["number"]) for r in items}))
+    rows = []
+    for r in items:
+        hit = int(r["number"]) in listed
+        dec = ("keep" if hit else "ignore") if args.keep is not None else ("ignore" if hit else "keep")
+        rows.append({"number": r["number"], "cv_id": r["cv_id"], "lesion_id": r["lesion_id"], "decision": dec,
+                     "reviewed_by": "data lead", "date": args.date, "where": r["where"], "giant": r["giant"],
+                     "liver_share": r["liver_share"], "distance_to_liver_mm": r["distance_to_liver_mm"], "hu_kind": r["hu_kind"]})
+    with open(os.path.join(out, "decisions.csv"), "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["number", "cv_id", "lesion_id", "decision"],
+                           lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    print("decisions: %d outlines, keep %d, ignore %d" % (len(rows), sum(r["decision"] == "keep" for r in rows),
+                                                          sum(r["decision"] == "ignore" for r in rows)))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--project", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "others")))
     ap.add_argument("--limit", type=int, default=0, help="only the first N scans (tests)")
     ap.add_argument("--out", default=None)
+    ap.add_argument("--version", choices=sorted(V.VERSIONS), default="v1")
+    ap.add_argument("--batch", type=int, default=0, help="v2: download batch; required for v2")
+    ap.add_argument("--decide", action="store_true", help="write decisions.csv from the review (no pictures)")
+    ap.add_argument("--keep", default=None, help="--decide: picture numbers kept (all others ignored)")
+    ap.add_argument("--ignore", default=None, help="--decide: picture numbers ignored (all others kept)")
+    ap.add_argument("--date", default="", help="--decide: date of the review")
     args = ap.parse_args()
     P = args.project
-    out = args.out or os.path.join(P, "outputs", "cancerverse", "v1_hcc", "outline_check")
+    list_dir, rel_dir, _ = V.VERSIONS[args.version]
+    if args.version != "v1" and args.batch < 1:
+        sys.exit("--batch is required for %s" % args.version)
+    out = args.out or os.path.join(P, "outputs", "cancerverse", list_dir, "outline_check",
+                                   *([] if args.version == "v1" else ["batch_%d" % args.batch]))
+    pic = "check_%02d.png" if args.version == "v1" else "check_b%d_%%03d.png" % args.batch
+    if args.decide:
+        return decide(out, args)
     os.makedirs(os.path.join(out, "pictures"), exist_ok=True)
-    rows = [r for f in sorted(glob.glob(os.path.join(P, "processed", "cancerverse_v1", "qc", "lesions_task_*.csv")))
+    pattern = "lesions_task_*.csv" if args.version == "v1" else "lesions_b%d_task_*.csv" % args.batch
+    rows = [r for f in sorted(glob.glob(os.path.join(P, "processed", rel_dir, "qc", pattern)))
             for r in csv.DictReader(open(f)) if r["class"] == "1"]
     items = [r for r in rows if float(r["in_crop_share"]) < 1 or float(r["inplane_max_diameter_mm"]) > 200]
     by_scan = defaultdict(list)
@@ -88,7 +145,7 @@ def main():
     scans = sorted(by_scan)
     if args.limit:
         scans = scans[:args.limit]
-    meta = {r["cv_id"]: r for r in csv.DictReader(open(os.path.join(P, "outputs", "cancerverse", "v1_hcc", "scans.csv")))}
+    meta = {r["cv_id"]: r for r in csv.DictReader(open(os.path.join(P, "outputs", "cancerverse", list_dir, "scans.csv")))}
     out_rows, n = [], 0
     for cv in scans:
         ctp = os.path.join(P, "data", "CancerVerse", "ct", cv, "ct.nii.gz")
@@ -98,7 +155,7 @@ def main():
         liver = np.asarray(nib.load(os.path.join(P, "outputs", "liver_masks", "CancerVerse", cv, "liver_ct.nii.gz")).dataobj) > 0
         _, inst, _, _ = V.lesions_native(os.path.join(P, "data", "CancerVerse", "ct", cv, "segmentations", "liver_lesion.nii.gz"))
         dist = ndimage.distance_transform_edt(~liver, sampling=zooms) if liver.any() else None
-        box_lps = json.load(open(os.path.join(P, "processed", "cancerverse_v1", "cases", cv, "case.json")))["crop_box_mm"]
+        box_lps = json.load(open(os.path.join(P, "processed", rel_dir, "cases", cv, "case.json")))["crop_box_mm"]
         ctc, ornt = canon(ct, aff)
         livc, _ = canon(liver, aff)
         instc, _ = canon(inst, aff)
@@ -133,14 +190,16 @@ def main():
             canvas.paste(ax, (0, 30))
             canvas.paste(co, (ax.size[0] + 10, 30))
             ImageDraw.Draw(canvas).text((5, 8), cap, fill=WHITE)
-            canvas.save(os.path.join(out, "pictures", "check_%02d.png" % n))
-            out_rows.append({"number": n, "cv_id": cv, "patient": r["patient"], "split": r["split"], "lesion_id": lid,
+            canvas.save(os.path.join(out, "pictures", pic % n))
+            out_rows.append({"number": n, "picture": pic % n, "cv_id": cv, "patient": r["patient"], "split": r["split"], "lesion_id": lid,
                              "phase": meta[cv]["phase"], "where": where, "giant": giant,
                              "inplane_max_diameter_mm": r["inplane_max_diameter_mm"], "slices": r["slices"],
                              "volume_ml": r["volume_ml"], "in_crop_share": r["in_crop_share"], "liver_share": round(share, 3),
                              "distance_to_liver_mm": round(d, 1), "mean_hu": round(hu, 1), "hu_kind": hu_kind(hu)})
         print("scan done: %d outlines so far" % n, flush=True)
-    cols = list(out_rows[0])
+    if not out_rows:
+        print("no doubtful outlines")
+    cols = list(out_rows[0]) if out_rows else ["number", "picture", "cv_id", "patient", "lesion_id"]
     with open(os.path.join(out, "items.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
@@ -150,7 +209,8 @@ def main():
         w = csv.DictWriter(f, fieldnames=sheet + ["your_call (keep / ignore / unsure)", "remarks"], extrasaction="ignore")
         w.writeheader()
         w.writerows(out_rows)
-    lines = ["# CancerVerse v1: doubtful tumour outlines (counts only)", "",
+    lines = ["# CancerVerse %s%s: doubtful tumour outlines (counts only)" % (
+                 args.version, "" if args.version == "v1" else ", batch %d" % args.batch), "",
              "%d outlines in %d scans: fully outside the crop %d, partly %d, giant (> 200 mm) %d." % (
                  len(out_rows), len(scans), sum(r["where"] == "fully outside the crop" for r in out_rows),
                  sum(r["where"] == "partly outside the crop" for r in out_rows), sum(r["giant"] for r in out_rows)), "",
