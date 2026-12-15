@@ -62,6 +62,22 @@ Guards: the trainings stop at once without `work/nnunet_smoke/CV_SMOKE_DONE` or 
 
 ## 6. Results
 
+### Re-scored with scorer 1.3 (14 Dec 2026: lesion targets = cancers only, haemangiomas neutral; patient level unchanged)
+
+Pass marks chosen again on validation / cross-validation by the same rules; the scorer 1.2 tables are kept in `results/scorer1.2/`. The text further down describes the scorer 1.2 results.
+
+| Run, set | FROC < 20 mm (1.2 → 1.3) | FROC all | AP | Patient AUROC | Found / targets (1.2 → 1.3) |
+|---|---|---|---|---|---|
+| EXP-007a cross-validation | 0.694 → 0.717 | 0.858 → 0.865 | 0.840 → 0.841 | 0.966 → 0.966 | 927 / 1108 → 785 / 946 |
+| EXP-007a test | 0.782 → 0.760 | 0.878 → 0.869 | 0.866 → 0.853 | 0.973 → 0.973 | 240 / 296 → 204 / 257 |
+| EXP-007b cross-validation | 0.685 → 0.693 | 0.851 → 0.854 | 0.828 → 0.816 | 0.956 → 0.956 | 941 / 1108 → 761 / 946 |
+| EXP-007b test | 0.814 → 0.798 | 0.878 → 0.869 | 0.867 → 0.852 | 0.953 → 0.953 | 252 / 296 → 197 / 257 |
+
+Conclusions that changed:
+- cross-validation, at the pass marks (McNemar) EXP-007a vs EXP-007b: small lesions found only by one 20 vs 30 (p 0.20) -> 28 vs 12 (p 0.017), all 33 vs 47 (p 0.15) -> 51 vs 27 (p 0.009): now significantly in favour of 4 phases; cv AP -0.025 for PVP only (p 0.007) now significant
+- test: the earlier pass-mark advantage of EXP-007b (13 vs 4 small, p 0.049; all 21 vs 9, p 0.043) is gone (4 vs 7, p 0.55; 6 vs 13, p 0.17); FROC differences stay not significant
+
+
 Scorer 1.2. Pass marks chosen on the pooled cross-validation predictions (673 patients), test scored once with them by the 5 fold models together. Tables: `results/EXP-007a_{cv,test}_*`, `results/EXP-007a_pass_marks.json`.
 
 **EXP-007a (4 phases, done 10 Dec):** pass marks lesion 0.9834 (EXP-001: 0.9875), patient 0.9991 (EXP-001: 0.9986).

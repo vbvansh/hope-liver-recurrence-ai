@@ -60,6 +60,19 @@ Checked before the runs: `test_sampling.py` (made-up lesions: every lesion-centr
 
 ## 6. Results
 
+### Re-scored with scorer 1.3 (14 Dec 2026: lesion targets = cancers only, haemangiomas neutral; patient level unchanged)
+
+Pass marks chosen again on validation / cross-validation by the same rules; the scorer 1.2 tables are kept in `results/scorer1.2/`. The text further down describes the scorer 1.2 results.
+
+| Run, set | FROC < 20 mm (1.2 → 1.3) | FROC all | AP | Patient AUROC | Found / targets (1.2 → 1.3) |
+|---|---|---|---|---|---|
+| EXP-006 validation | 0.724 → 0.780 | 0.866 → 0.886 | 0.856 → 0.870 | 0.998 → 0.998 | 109 / 127 → 96 / 109 |
+| EXP-006 test | 0.731 → 0.707 | 0.855 → 0.844 | 0.845 → 0.829 | 0.980 → 0.980 | 242 / 296 → 207 / 257 |
+
+Conclusions that changed:
+- vs EXP-005: test McNemar < 20 mm p 0.035 -> 0.146 (not significant); validation McNemar all (8 vs 1, p 0.039) and validation AP (+0.071, p 0.049) now significant in favour of EXP-006
+
+
 Scorer 1.2, pass marks from validation; full tables `results/{val,test}_summary.md`, numbers in `../tracker.csv`; pictures in `outputs/experiments/EXP-006/pictures/`.
 
 ## 7. What we learned

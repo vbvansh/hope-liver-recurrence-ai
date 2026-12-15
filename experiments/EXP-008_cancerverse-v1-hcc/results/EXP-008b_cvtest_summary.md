@@ -1,6 +1,6 @@
 # Scorer results
 
-Scorer 1.2 (2026-11-30) · cases 68 (0 without candidate file) · targets: classes 1,2 · hit: IoU >= 0.1, one-to-one · neutral: ignore regions · bootstrap 1000
+Scorer 1.3 (2026-12-14) · cases 68 (0 without candidate file) · targets: classes 1 · hit: IoU >= 0.1, one-to-one · neutral: ignore regions + class 2 · bootstrap 1000
 
 Candidates: FP 1034, TP 180, neutral 31
 

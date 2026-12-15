@@ -1,0 +1,13 @@
+split,model_a,model_b,lesions,n,both,only_a,only_b,neither,p_mcnemar
+val,EXP-001,EXP-002,< 20 mm,30,19,2,2,7,1.0
+val,EXP-001,EXP-002,all,127,103,4,5,15,1.0
+val,EXP-001,EXP-003,< 20 mm,30,17,4,0,9,0.125
+val,EXP-001,EXP-003,all,127,101,6,1,19,0.125
+val,EXP-002,EXP-003,< 20 mm,30,17,4,0,9,0.125
+val,EXP-002,EXP-003,all,127,100,8,2,17,0.1094
+test,EXP-001,EXP-002,< 20 mm,87,46,12,7,22,0.3593
+test,EXP-001,EXP-002,all,296,228,13,13,42,1.0
+test,EXP-001,EXP-003,< 20 mm,87,43,15,1,28,0.0005
+test,EXP-001,EXP-003,all,296,216,25,8,47,0.0046
+test,EXP-002,EXP-003,< 20 mm,87,41,12,3,31,0.0352
+test,EXP-002,EXP-003,all,296,219,22,5,50,0.0015

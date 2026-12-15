@@ -61,6 +61,20 @@ Each job checks that the previous one succeeded (`SMOKE_DONE`, `PREPROCESS_DONE`
 
 ## 6. Results
 
+### Re-scored with scorer 1.3 (14 Dec 2026: lesion targets = cancers only, haemangiomas neutral; patient level unchanged)
+
+Pass marks chosen again on validation / cross-validation by the same rules; the scorer 1.2 tables are kept in `results/scorer1.2/`. The text further down describes the scorer 1.2 results.
+
+| Run, set | FROC < 20 mm (1.2 → 1.3) | FROC all | AP | Patient AUROC | Found / targets (1.2 → 1.3) |
+|---|---|---|---|---|---|
+| EXP-001 validation | 0.752 → 0.758 | 0.872 → 0.879 | 0.864 → 0.867 | 0.994 → 0.994 | 107 / 127 → 92 / 109 |
+| EXP-001 test | 0.763 → 0.740 | 0.859 → 0.853 | 0.852 → 0.842 | 0.968 → 0.968 | 241 / 296 → 202 / 257 |
+
+Conclusions that changed:
+- test, at the pass marks (McNemar) EXP-001 vs EXP-005: small lesions found only by one 13 vs 3 (p 0.021) -> 8 vs 3 (p 0.23); all 27 vs 9 (p 0.004) -> 19 vs 9 (p 0.087): no longer significant (much of the old gap was haemangiomas)
+- EXP-004 tests vs EXP-003 at the pass mark (all lesions): p 0.005 -> 0.052 (borderline); the FROC differences keep their significance
+
+
 Validation, 85 patients, 127 lesions (classes 1 + 2), scorer 1.2, main mode ("unverifiable" rule off). Full tables: `results/summary.md`, `metrics.csv`, `froc.csv`.
 
 | Metric | Value (95 % bootstrap CI) |

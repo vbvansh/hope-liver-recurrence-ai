@@ -1,0 +1,6 @@
+split,model_a,model_b,metric,a,b,diff_b_minus_a,ci_low,ci_high,p_bootstrap
+test,EXP-001,EXP-007a,froc_mean_lt20,0.7635,0.7816,0.0181,-0.0399,0.0794,0.574
+test,EXP-001,EXP-007a,sens_lt20_at_1fp,0.7816,0.8161,0.0345,-0.0492,0.1194,0.644
+test,EXP-001,EXP-007a,froc_mean_all,0.8586,0.8779,0.0193,-0.0134,0.0499,0.271
+test,EXP-001,EXP-007a,ap_all,0.852,0.8655,0.0135,-0.0187,0.0439,0.437
+test,EXP-001,EXP-007a,patient_auroc,0.9684,0.9725,0.0041,-0.0082,0.0155,0.468

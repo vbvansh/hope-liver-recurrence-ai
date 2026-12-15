@@ -58,6 +58,20 @@ Preprocessing plans ResEnc M for the 1-channel dataset and writes PREPROCESS_DON
 
 ## 6. Results
 
+### Re-scored with scorer 1.3 (14 Dec 2026: lesion targets = cancers only, haemangiomas neutral; patient level unchanged)
+
+Pass marks chosen again on validation / cross-validation by the same rules; the scorer 1.2 tables are kept in `results/scorer1.2/`. The text further down describes the scorer 1.2 results.
+
+| Run, set | FROC < 20 mm (1.2 → 1.3) | FROC all | AP | Patient AUROC | Found / targets (1.2 → 1.3) |
+|---|---|---|---|---|---|
+| EXP-005 validation | 0.752 → 0.808 | 0.867 → 0.869 | 0.831 → 0.799 | 0.967 → 0.967 | 102 / 127 → 89 / 109 |
+| EXP-005 test | 0.788 → 0.782 | 0.862 → 0.848 | 0.834 → 0.792 | 0.933 → 0.933 | 223 / 296 → 192 / 257 |
+
+Conclusions that changed:
+- test, McNemar vs EXP-001: 13 vs 3 small (p 0.021) -> 8 vs 3 (p 0.23); all 27 vs 9 (p 0.004) -> 19 vs 9 (p 0.087): the PVP-only model no longer finds significantly fewer test lesions at its pass mark; patient AUROC -0.036 (p 0.013) unchanged
+- vs EXP-006: test McNemar < 20 mm 3 vs 12 (p 0.035) -> 3 vs 9 (p 0.146) not significant; validation all 1 vs 8 (p 0.039) and validation AP +0.071 for EXP-006 (p 0.049) now significant
+
+
 Scorer 1.2, pass marks from validation; full tables `results/{val,test}_summary.md`, numbers in `../tracker.csv`; pictures in `outputs/experiments/EXP-005/pictures/`.
 
 ## 7. What we learned

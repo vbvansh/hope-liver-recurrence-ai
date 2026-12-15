@@ -57,6 +57,19 @@ qsub -N hope_eval_exp003 -hold_jid hope_run_exp003 experiments/nnunet_evaluate.s
 
 ## 6. Results
 
+### Re-scored with scorer 1.3 (14 Dec 2026: lesion targets = cancers only, haemangiomas neutral; patient level unchanged)
+
+Pass marks chosen again on validation / cross-validation by the same rules; the scorer 1.2 tables are kept in `results/scorer1.2/`. The text further down describes the scorer 1.2 results.
+
+| Run, set | FROC < 20 mm (1.2 → 1.3) | FROC all | AP | Patient AUROC | Found / targets (1.2 → 1.3) |
+|---|---|---|---|---|---|
+| EXP-003 validation | 0.705 → 0.698 | 0.859 → 0.856 | 0.858 → 0.853 | 0.990 → 0.990 | 102 / 127 → 88 / 109 |
+| EXP-003 test | 0.650 → 0.630 | 0.813 → 0.803 | 0.798 → 0.782 | 0.962 → 0.962 | 224 / 296 → 191 / 257 |
+
+Conclusions that changed:
+- test at the pass mark EXP-001 vs EXP-003 (all) p 0.005 -> 0.052 and EXP-002 vs EXP-003 (< 20 mm) p 0.035 -> 0.057: borderline, no longer significant; FROC < 20 mm EXP-001 > EXP-003 stays significant
+
+
 Scorer 1.2; pass marks chosen on validation (lesion 0.9926 = best F1, patient 0.9975 = best specificity at ≥ 95 % sensitivity), then used unchanged on test. Full tables: `results/{val,test}_summary.md`. Training 18.6 h (66.8 s per epoch); plans: PlainConvUNet, patch 112 × 128 × 160, batch 2.
 
 | Metric | Validation (85) | Test (170) | EXP-001 ResEnc M, test |

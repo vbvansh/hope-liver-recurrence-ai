@@ -57,6 +57,22 @@ Steps: weight sweep on validation → fuse validation + test with the chosen wei
 
 ## 6. Results
 
+### Re-scored with scorer 1.3 (14 Dec 2026: lesion targets = cancers only, haemangiomas neutral; patient level unchanged)
+
+Pass marks chosen again on validation / cross-validation by the same rules; the scorer 1.2 tables are kept in `results/scorer1.2/`. The text further down describes the scorer 1.2 results.
+
+| Run, set | FROC < 20 mm (1.2 → 1.3) | FROC all | AP | Patient AUROC | Found / targets (1.2 → 1.3) |
+|---|---|---|---|---|---|
+| EXP-009a validation | 0.762 → 0.819 | 0.867 → 0.872 | 0.860 → 0.856 | 0.994 → 0.994 | 110 / 127 → 95 / 109 |
+| EXP-009a test | 0.782 → 0.773 | 0.859 → 0.848 | 0.849 → 0.828 | 0.968 → 0.968 | 244 / 296 → 210 / 257 |
+| EXP-009b validation | 0.757 → 0.764 | 0.873 → 0.881 | 0.865 → 0.869 | 0.998 → 0.998 | 106 / 127 → 93 / 109 |
+| EXP-009b test | 0.750 → 0.727 | 0.854 → 0.848 | 0.849 → 0.838 | 0.980 → 0.980 | 234 / 296 → 201 / 257 |
+
+Conclusions that changed:
+- judge weight re-chosen on validation: unchanged (EXP-009a 0.75)
+- EXP-009a vs EXP-005: AP now significantly higher on validation (+0.057, p 0.028) and test (+0.035, p 0.039); validation McNemar < 20 mm 6 vs 0 (p 0.031) -> 4 vs 0 (p 0.125) not significant; EXP-001 vs EXP-009b test all 7 vs 0 (p 0.016) -> 2 vs 1 (p 1.0)
+
+
 Scorer 1.2; weight and pass marks chosen on validation, then test scored once. Tables: `results/EXP-009{a,b}_{val,test}_*`, weight choice `results/EXP-009{a,b}_weight_choice.md`, paired tests `../comparisons/EXP-001_EXP-005_EXP-009a_EXP-009b/summary.md`; pictures in `outputs/experiments/EXP-009{a,b}/pictures/`. Chosen weights: EXP-009a w = 0.75 (validation mean of FROC < 20 mm and AP 0.811 vs 0.791 for w = 0), EXP-009b w = 0.5. Pass marks (lesion / patient): EXP-009a 0.9602 / 0.9986, EXP-009b 0.9900 / 0.9994.
 
 | Test (170 patients) | EXP-001 (4 phases) | EXP-005 (PVP only) | **EXP-009a (PVP finds, 4 phases judge)** | EXP-009b (control: two 4-phase models) |

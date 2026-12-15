@@ -1,0 +1,8 @@
+{
+ "lesion_threshold": 0.968552,
+ "lesion_rule": "best F1 on the pooled cross-validation predictions",
+ "patient_threshold": 0.99509,
+ "patient_rule": "best specificity while flagging >= 95 % of cancer patients, on the pooled cross-validation predictions",
+ "scorer_version": "1.2 (2026-11-30)",
+ "notes": []
+}

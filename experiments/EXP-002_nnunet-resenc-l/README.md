@@ -57,6 +57,19 @@ qsub -N hope_eval_exp002 -hold_jid hope_run_exp002 experiments/nnunet_evaluate.s
 
 ## 6. Results
 
+### Re-scored with scorer 1.3 (14 Dec 2026: lesion targets = cancers only, haemangiomas neutral; patient level unchanged)
+
+Pass marks chosen again on validation / cross-validation by the same rules; the scorer 1.2 tables are kept in `results/scorer1.2/`. The text further down describes the scorer 1.2 results.
+
+| Run, set | FROC < 20 mm (1.2 → 1.3) | FROC all | AP | Patient AUROC | Found / targets (1.2 → 1.3) |
+|---|---|---|---|---|---|
+| EXP-002 validation | 0.719 → 0.725 | 0.858 → 0.856 | 0.848 → 0.844 | 0.995 → 0.995 | 108 / 127 → 92 / 109 |
+| EXP-002 test | 0.642 → 0.630 | 0.832 → 0.824 | 0.821 → 0.811 | 0.991 → 0.991 | 241 / 296 → 205 / 257 |
+
+Conclusions that changed:
+- test AP EXP-002 - EXP-001 -0.030: p 0.049 -> 0.055; at the pass mark vs EXP-003 (< 20 mm) p 0.035 -> 0.057: both no longer significant
+
+
 Scorer 1.2; pass marks chosen on validation (lesion 0.9672 = best F1, patient 0.9980 = best specificity at ≥ 95 % sensitivity), then used unchanged on test. Training 1,000 epochs in about 2.6 days (243 s per epoch); plans: ResidualEncoderUNet, patch 160 × 192 × 224, batch 2. The first test prediction (3 Dec) failed on a faulty GPU node (CUDA driver initialisation); the second (5 Dec) was stopped by a UCL storage fault; the third (7 Dec) ran in 19 min on an A6000. Full tables: `results/{val,test}_summary.md`.
 
 | Metric | Validation (85) | Test (170) | EXP-001 ResEnc M, test | EXP-003 default U-Net, test |

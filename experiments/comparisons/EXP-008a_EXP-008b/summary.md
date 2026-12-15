@@ -1,4 +1,4 @@
-# Paired comparison (scorer 1.2 (2026-11-30) rules, main mode; bootstrap 2000 over patients)
+# Paired comparison (scorer 1.3 (2026-12-14) rules, main mode; bootstrap 2000 over patients)
 
 ## EXP-008b vs EXP-008a, cvtest (68 patients, 256 lesions)
 

@@ -69,6 +69,20 @@ Tested 10 Dec: `make_inputs.py` on a scratch copy (1,146 training cases, 85 vali
 
 ## 6. Results
 
+### Re-scored with scorer 1.3 (14 Dec 2026: lesion targets = cancers only, haemangiomas neutral; patient level unchanged)
+
+Pass marks chosen again on validation / cross-validation by the same rules; the scorer 1.2 tables are kept in `results/scorer1.2/`. The text further down describes the scorer 1.2 results.
+
+| Run, set | FROC < 20 mm (1.2 → 1.3) | FROC all | AP | Patient AUROC | Found / targets (1.2 → 1.3) |
+|---|---|---|---|---|---|
+| EXP-008b validation | 0.652 → 0.670 | 0.783 → 0.775 | 0.757 → 0.700 | 0.923 → 0.923 | 102 / 127 → 89 / 109 |
+| EXP-008b test | 0.685 → 0.696 | 0.799 → 0.790 | 0.777 → 0.739 | 0.906 → 0.906 | 237 / 296 → 204 / 257 |
+
+Conclusions that changed:
+- EXP-005 vs EXP-008b (inside data): validation FROC < 20 mm -0.137 (p 0.031) now significant; test AP -0.053 (p 0.003 -> 0.073) and test sensitivity < 20 mm at 1 FP (p 0.028 -> 0.121) no longer significant; test FROC < 20 mm 0.782 -> 0.696
+- CancerVerse test (EXP-008a / 008b): identical numbers (CancerVerse has no haemangioma class)
+
+
 **EXP-008a (done 10 Dec): EXP-005 (PVP only) on the CancerVerse v1 test patients, pass marks of EXP-005 (lesion 0.9967, patient 0.9957), never tuned on CancerVerse.** Tables `results/EXP-008a_cvtest*`.
 
 | CancerVerse test set | Scans | Tumours (< 20 mm) | FROC mean < 20 mm | FROC mean all | AP | At the pass mark: found / false alarms | Scans flagged as cancer |

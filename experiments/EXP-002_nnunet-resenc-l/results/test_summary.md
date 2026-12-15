@@ -1,34 +1,34 @@
 # Scorer results
 
-Scorer 1.2 (2026-11-30) · cases 170 (0 without candidate file) · targets: classes 1,2 · hit: IoU >= 0.1, one-to-one · neutral: ignore regions · bootstrap 1000
+Scorer 1.3 (2026-12-14) · cases 170 (0 without candidate file) · targets: classes 1 · hit: IoU >= 0.1, one-to-one · neutral: ignore regions + class 2 · bootstrap 1000
 
-Candidates: FP 357, FP_duplicate 1, TP 249, neutral 33, unverifiable 192
+Candidates: FP 356, FP_duplicate 1, TP 214, neutral 76, unverifiable 185
 
 ## Main (Plan v2 'unverifiable' rule off)
 
 | Lesions | n | 0.125 FP | 0.25 FP | 0.5 FP | 1 FP | 2 FP | 4 FP | 8 FP | FROC mean |
 |---|---|---|---|---|---|---|---|---|---|
 | <10 | 0 | — | — | — | — | — | — | — | — |
-| 10-19 | 87 | 0.586 | 0.621 | 0.644 | 0.644 | 0.667 | 0.667 | 0.667 | 0.642 |
-| 20-29 | 55 | 0.800 | 0.873 | 0.873 | 0.873 | 0.873 | 0.873 | 0.873 | 0.862 |
-| >=30 | 154 | 0.929 | 0.929 | 0.929 | 0.929 | 0.929 | 0.929 | 0.929 | 0.929 |
-| <20 | 87 | 0.586 | 0.621 | 0.644 | 0.644 | 0.667 | 0.667 | 0.667 | 0.642 |
-| all | 296 | 0.804 | 0.828 | 0.834 | 0.834 | 0.841 | 0.841 | 0.841 | 0.832 |
+| 10-19 | 78 | 0.577 | 0.615 | 0.628 | 0.628 | 0.654 | 0.654 | 0.654 | 0.630 |
+| 20-29 | 50 | 0.800 | 0.860 | 0.860 | 0.860 | 0.860 | 0.860 | 0.860 | 0.851 |
+| >=30 | 129 | 0.930 | 0.930 | 0.930 | 0.930 | 0.930 | 0.930 | 0.930 | 0.930 |
+| <20 | 78 | 0.577 | 0.615 | 0.628 | 0.628 | 0.654 | 0.654 | 0.654 | 0.630 |
+| all | 257 | 0.798 | 0.821 | 0.825 | 0.825 | 0.833 | 0.833 | 0.833 | 0.824 |
 
-AP (all lesions): 0.821
+AP (all lesions): 0.811
 
 ## With the 'unverifiable' rule (unmatched < 10 mm on MCT-LTDiag / LiTS not counted)
 
 | Lesions | n | 0.125 FP | 0.25 FP | 0.5 FP | 1 FP | 2 FP | 4 FP | 8 FP | FROC mean |
 |---|---|---|---|---|---|---|---|---|---|
 | <10 | 0 | — | — | — | — | — | — | — | — |
-| 10-19 | 87 | 0.621 | 0.644 | 0.644 | 0.655 | 0.667 | 0.667 | 0.667 | 0.652 |
-| 20-29 | 55 | 0.818 | 0.873 | 0.873 | 0.873 | 0.873 | 0.873 | 0.873 | 0.865 |
-| >=30 | 154 | 0.929 | 0.929 | 0.929 | 0.929 | 0.929 | 0.929 | 0.929 | 0.929 |
-| <20 | 87 | 0.621 | 0.644 | 0.644 | 0.655 | 0.667 | 0.667 | 0.667 | 0.652 |
-| all | 296 | 0.818 | 0.834 | 0.834 | 0.838 | 0.841 | 0.841 | 0.841 | 0.835 |
+| 10-19 | 78 | 0.615 | 0.628 | 0.628 | 0.641 | 0.654 | 0.654 | 0.654 | 0.639 |
+| 20-29 | 50 | 0.820 | 0.860 | 0.860 | 0.860 | 0.860 | 0.860 | 0.860 | 0.854 |
+| >=30 | 129 | 0.930 | 0.930 | 0.930 | 0.930 | 0.930 | 0.930 | 0.930 | 0.930 |
+| <20 | 78 | 0.615 | 0.628 | 0.628 | 0.641 | 0.654 | 0.654 | 0.654 | 0.639 |
+| all | 257 | 0.813 | 0.825 | 0.825 | 0.829 | 0.833 | 0.833 | 0.833 | 0.827 |
 
-AP (all lesions): 0.823
+AP (all lesions): 0.813
 
 Patient AUROC: 0.991 (patient score: patient_scores.csv (the model's malignancy score per case))
 
@@ -44,33 +44,33 @@ Patient thresholds suggested by this set (choose one rule on validation only, th
 - highest sensitivity + specificity: 0.916 (sensitivity + specificity - 1 = 0.917)
 - best specificity while flagging >= 0.95 of cancer patients: 0.999 (sensitivity 0.955, specificity 0.917)
 
-## Operating point: candidates with score >= 0.967246 (main mode)
+## Operating point: candidates with score >= 0.990257 (main mode)
 
 | Measure | Value |
 |---|---|
-| Lesions found / all | 241 / 296 |
-| False positives (per case) | 26 (0.153) |
-| Recall / precision / F1 | 0.814 / 0.903 / 0.856 |
-| Recall, lesions < 20 mm (n = 87) | 0.609 |
-| Dice: mean over cases with targets / pooled voxels | 0.767 / 0.836 |
-| Dice: mean over found lesions | 0.774 |
+| Lesions found / all | 205 / 257 |
+| False positives (per case) | 21 (0.124) |
+| Recall / precision / F1 | 0.798 / 0.907 / 0.849 |
+| Recall, lesions < 20 mm (n = 78) | 0.577 |
+| Dice: mean over cases with targets / pooled voxels | 0.753 / 0.802 |
+| Dice: mean over found lesions | 0.764 |
 
-Best-F1 threshold on this set: 0.984 (F1 0.860). Choose a threshold on validation only, then score test and external sets with --threshold set to it.
+Best-F1 threshold on this set: 0.984 (F1 0.852). Choose a threshold on validation only, then score test and external sets with --threshold set to it.
 
 ## 95 % bootstrap intervals (cases resampled, main mode)
 
 | Metric | Value | 95 % CI |
 |---|---|---|
-| froc_mean_lt20 | 0.642 | 0.501–0.779 |
-| sens_lt20_at_0.5fp | 0.644 | 0.494–0.785 |
-| sens_lt20_at_1fp | 0.644 | 0.494–0.786 |
-| sens_lt20_at_2fp | 0.667 | 0.520–0.798 |
-| froc_mean_all | 0.832 | 0.773–0.891 |
-| ap_all | 0.821 | 0.763–0.883 |
+| froc_mean_lt20 | 0.630 | 0.471–0.784 |
+| sens_lt20_at_0.5fp | 0.628 | 0.465–0.787 |
+| sens_lt20_at_1fp | 0.628 | 0.465–0.787 |
+| sens_lt20_at_2fp | 0.654 | 0.495–0.804 |
+| froc_mean_all | 0.824 | 0.761–0.890 |
+| ap_all | 0.811 | 0.747–0.882 |
 | patient_auroc | 0.991 | 0.979–1.000 |
 | patient_sensitivity | 0.985 | 0.962–1.000 |
 | patient_specificity | 0.917 | 0.821–1.000 |
-| recall_at_thr | 0.814 | 0.758–0.875 |
-| precision_at_thr | 0.903 | 0.850–0.951 |
-| f1_at_thr | 0.856 | 0.811–0.901 |
-| dice_case_mean | 0.767 | 0.737–0.798 |
+| recall_at_thr | 0.798 | 0.738–0.867 |
+| precision_at_thr | 0.907 | 0.848–0.960 |
+| f1_at_thr | 0.849 | 0.800–0.898 |
+| dice_case_mean | 0.753 | 0.721–0.783 |

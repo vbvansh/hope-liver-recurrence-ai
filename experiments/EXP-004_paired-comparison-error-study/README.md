@@ -56,6 +56,14 @@ qsub experiments/EXP-004_paired-comparison-error-study/run.sh
 
 ## 6. Results
 
+### Re-scored with scorer 1.3 (14 Dec 2026: lesion targets = cancers only, haemangiomas neutral; patient level unchanged)
+
+Pass marks chosen again on validation / cross-validation by the same rules; the scorer 1.2 tables are kept in `results/scorer1.2/`. The text further down describes the scorer 1.2 results.
+
+Conclusions that changed:
+- test, McNemar EXP-001 vs EXP-003 (all) p 0.005 -> 0.052; EXP-002 vs EXP-003 (< 20 mm) p 0.035 -> 0.057; bootstrap AP EXP-001 vs EXP-002 p 0.049 -> 0.055: these three are no longer significant; every other conclusion unchanged; error study redone on the 1.3 statuses (results/error_study.md)
+
+
 Full tables: `results/paired_comparison.md` (+ `compare.csv`, `mcnemar.csv`) and `results/error_study.md`.
 
 **Paired tests, test set (170 patients, 87 lesions < 20 mm, 296 in all):**
