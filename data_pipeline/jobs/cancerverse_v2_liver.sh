@@ -22,6 +22,9 @@ BATCH="${1:?usage: cancerverse_v2_liver.sh <batch>}"
 echo "Job $JOB_ID task ${SGE_TASK_ID:-none} batch $BATCH started $(date)"
 nvidia-smi --query-gpu=name,memory.total --format=csv,noheader | head -1
 LIST="$HOPE_ROOT/outputs/cancerverse/v2_general/liver_scan_list_batch${BATCH}.csv"
+# tasks starting together raced on writing the list (batch 2, 15 Dec: 2 tasks failed): tasks > 1 wait a little,
+# every task re-checks, and an existing list written by another task is accepted
+[ "${SGE_TASK_ID:-1}" -gt 1 ] && sleep $(( (SGE_TASK_ID % 20) + 5 ))
 if [ ! -f "$LIST" ]; then
     "$HOPE_PYTHON" -I - "$HOPE_ROOT" "$BATCH" "$LIST" <<'PY' || { echo "LIST FAILED"; exit 1; }
 import csv, os, sys
@@ -31,14 +34,26 @@ keep = set(r["cv_id"] for r in csv.DictReader(open(os.path.join(cv, "subsets", "
 rows = [r for r in csv.DictReader(open(os.path.join(cv, "v2_general", "scans.csv"))) if r["cv_id"] in keep]
 if len(rows) != len(keep):
     sys.exit("batch list and scan list disagree")
-part = out + ".part%d" % os.getpid()
+part = out + ".part%d.%s" % (os.getpid(), os.environ.get("SGE_TASK_ID", "0"))
 with open(part, "w", newline="") as f:
     w = csv.writer(f)
     w.writerow(["scan_id", "dataset", "patient", "phase", "source", "member"])
     for r in rows:
         w.writerow(["CancerVerse_%s_ct" % r["cv_id"], "CancerVerse", r["cv_id"], "ct",
                     os.path.join(root, "data", "CancerVerse", "ct", r["cv_id"], "ct.nii.gz"), ""])
-os.replace(part, out)   # tasks starting together write identical lists; replace is atomic
+import time
+for attempt in range(5):
+    try:
+        os.replace(part, out)
+        break
+    except FileNotFoundError:
+        if os.path.exists(out):
+            break
+        time.sleep(3)
+else:
+    sys.exit("could not write the list")
+if os.path.exists(part):
+    os.remove(part)
 print("liver scan list: %d scans" % len(rows))
 PY
 fi
