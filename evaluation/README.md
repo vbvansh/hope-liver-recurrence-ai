@@ -36,6 +36,8 @@ A model only draws candidate blobs with confidence scores. The scorer marks them
 | File | What |
 |---|---|
 | `scorer.py` | The scorer (version 1.3, 2026-12-14: targets = class 1 by default; 1.2 counted haemangiomas as targets, 1.1 lacked patient sensitivity / specificity, 1.0 also the patient score file and the operating point) |
+| `scorer.py` 1.4 (18 Dec 2026) | Optional `--background-classes 2`: those classes count as background, so a detection on them is a false positive (EXP-011b strict view: a tumour already present on the earlier scan flagged as new). Defaults unchanged; every 1.3 number stays valid |
+| `compare.py --groups` | CSV case_id,group: the bootstrap resamples whole groups (EXP-011: all pairs of a patient together) |
 | `rescore.py` | Re-scores saved experiment outputs after a rule change (pass marks chosen again on validation / cross-validation, earlier results moved to `scorer1.2/`); job `experiments/rescore_scorer13.sh` |
 | `candidates_from_nnunet.py` | nnU-Net probability maps (`--npz`) → candidate maps + `scores.csv` + `patient_scores.csv` |
 | `compare.py` | Paired comparison of experiments on the same patients (since 7 Dec 2026): bootstrap of the difference over patients (FROC < 20 mm, sensitivity < 20 mm at 1 FP, FROC all, AP, AUROC) + exact McNemar over lesions at each model's pass mark; uses the scorer's metric code, rules unchanged |

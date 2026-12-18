@@ -61,14 +61,23 @@ def values(m):
             "ap_all": m["main"]["ap"], "patient_auroc": m["auroc"]}
 
 
-def paired_bootstrap(da, db, n_boot, seed=0):
-    """Point values for A and B and the bootstrap distribution of B - A (same resampled patients)."""
+def paired_bootstrap(da, db, n_boot, seed=0, groups=None):
+    """Point values for A and B and the bootstrap distribution of B - A (same resampled patients). groups (one label
+    per case, e.g. the patient of each EXP-011 pair): whole groups are resampled, so a patient with many pairs counts
+    as one patient (since 18 Dec 2026; None = one case per patient, as before)."""
     va, vb = values(S.metrics(da)), values(S.metrics(db))
     rng = np.random.default_rng(seed)
     diffs = {k: [] for k, _ in METRICS}
     n = len(da)
+    members = None
+    if groups is not None:
+        order = sorted(set(groups))
+        members = [[i for i, g in enumerate(groups) if g == u] for u in order]
     for _ in range(n_boot):
-        idx = rng.integers(0, n, n)
+        if members is None:
+            idx = rng.integers(0, n, n)
+        else:
+            idx = [i for j in rng.integers(0, len(members), len(members)) for i in members[j]]
         a, b = values(S.metrics([da[i] for i in idx])), values(S.metrics([db[i] for i in idx]))
         for k, _ in METRICS:
             diffs[k].append(b[k] - a[k])
@@ -98,7 +107,12 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--bootstrap", type=int, default=2000)
     ap.add_argument("--release", default=None)
+    ap.add_argument("--groups", default=None, help="CSV case_id,group: resample whole groups (EXP-011: pairs of a patient)")
     args = ap.parse_args()
+    gmap = None
+    if args.groups:
+        import csv as _csv
+        gmap = {r["case_id"]: r["group"] for r in _csv.DictReader(open(args.groups))}
     release = args.release or os.path.join(args.root, "processed", "v1")
     os.makedirs(args.out, exist_ok=True)
     rows, mrows = [], []
@@ -110,7 +124,7 @@ def main():
             cb, db, fb, tb = loaded[b]
             if ca != cb or set(fa) != set(fb):
                 sys.exit("%s and %s were not scored on the same %s patients / lesions" % (a, b, split))
-            va, vb, diffs = paired_bootstrap(da, db, args.bootstrap)
+            va, vb, diffs = paired_bootstrap(da, db, args.bootstrap, groups=[gmap.get(c, c) for c in ca] if gmap else None)
             lines += ["## %s vs %s, %s (%d patients, %d lesions)" % (b, a, split, len(ca), len(fa)), "",
                       "| Metric | %s | %s | Difference (%s - %s) | 95 %% CI | p |" % (a, b, b, a), "|---|---|---|---|---|---|"]
             for k, name in METRICS:

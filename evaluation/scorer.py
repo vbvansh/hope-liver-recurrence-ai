@@ -10,6 +10,9 @@ Fixed team rules (CLAUDE.md, STANDARD.md "Evaluation convention", PLAN.md decisi
     the default is 1 = malignant lesions only: haemangiomas (class 2) are neutral like ignore regions (a detection on
     one is neither a hit nor a false alarm). --positive 1,2 gives the 26 Nov 2026 rule (malignant + haemangioma, as
     released; scorer 1.0-1.2). Neutral regions = lesion_label 3 plus every class not in --positive.
+  * Since 1.4 (18 Dec 2026, optional, defaults unchanged): --background-classes C (e.g. 2) treats those classes as
+    background (no lesion, not neutral), so a detection on them is a false positive. Used by EXP-011b's strict view
+    (label 2 = tumour already present on the earlier scan: flagging it as new is a false alarm).
   * A candidate HITS a lesion when their 3D masks have IoU >= 0.1 (--iou). Matching is one-to-one and greedy in
     descending score: each candidate takes the unmatched lesion with the highest IoU >= 0.1. A candidate that only
     overlaps an already-found lesion is a false positive (duplicate).
@@ -68,7 +71,7 @@ STRATA = ["<10", "10-19", "20-29", ">=30"]
 GROUPS = {"<10": ["<10"], "10-19": ["10-19"], "20-29": ["20-29"], ">=30": [">=30"], "<20": ["<10", "10-19"],
           "all": STRATA + ["unknown"]}
 NEGATIVE_DIAGNOSES = {"HH", "CN"}
-SCORER_VERSION = "1.3 (2026-12-14)"   # 1.3: default targets = class 1 only (haemangioma neutral); 1.2: patient decision
+SCORER_VERSION = "1.4 (2026-12-18)"   # 1.4: optional --background-classes; 1.3: default targets = class 1   # 1.3: default targets = class 1 only (haemangioma neutral); 1.2: patient decision
 
 
 def stratum(d):
@@ -316,6 +319,7 @@ def main():
     ap.add_argument("--positive", default="1", help="lesion classes that are targets (team rule since 14 Dec 2026: "
                     "1 = malignant only, haemangioma neutral; 1,2 = the 26 Nov 2026 rule)")
     ap.add_argument("--iou", type=float, default=0.1, help="hit threshold (team rule: 0.1)")
+    ap.add_argument("--background-classes", default="", help="classes treated as background, e.g. 2 (EXP-011b strict)")
     ap.add_argument("--bootstrap", type=int, default=1000)
     ap.add_argument("--threshold", type=float, default=0.5,
                     help="operating point: candidates with score >= this are the answer (choose on validation only)")
@@ -326,6 +330,9 @@ def main():
     ap.add_argument("--allow-missing", action="store_true")
     args = ap.parse_args()
     positive = {int(x) for x in args.positive.split(",")}
+    background = [int(x) for x in args.background_classes.split(",") if x.strip()]
+    if set(background) & positive:
+        sys.exit("a class cannot be both a target and background")
     thr = args.threshold
     pthr = args.patient_threshold
 
@@ -361,6 +368,9 @@ def main():
         cd = os.path.join(args.release, "cases", cid)
         inst = read_array(os.path.join(cd, "lesion_instances.nii.gz"))
         lab = read_array(os.path.join(cd, "lesion_label.nii.gz"))
+        if background:
+            bgm = np.isin(lab, background)
+            lab, inst = np.where(bgm, 0, lab), np.where(bgm, 0, inst)
         cp = os.path.join(args.pred, cid + "_candidates.nii.gz")
         if os.path.exists(cp):
             cand = read_array(cp).astype(np.int64)
@@ -485,7 +495,7 @@ def main():
     with open(os.path.join(args.out, "summary.md"), "w") as fh:
         fh.write("\n".join(lines) + "\n")
     with open(os.path.join(args.out, "settings.json"), "w") as fh:
-        json.dump({"scorer_version": SCORER_VERSION, "positive": sorted(positive), "iou": args.iou,
+        json.dump({"scorer_version": SCORER_VERSION, "positive": sorted(positive), "background_classes": background, "iou": args.iou,
                    "threshold": thr, "patient_score": patient_source, "best_f1_threshold": best_thr,
                    "patient_threshold": pthr, "best_patient_threshold": best_pthr,
                    "min_patient_sensitivity": args.min_patient_sensitivity,

@@ -146,7 +146,7 @@ def run(a):
         src = os.path.join(a.root, "outputs", "experiments", a.pass_marks_from, "pass_marks.json")
         if not a.pass_marks_from or not os.path.exists(src):
             sys.exit("STOP: give --pass-marks-from <run> with a pass_marks.json")
-        if not json.load(open(src)).get("scorer_version", "").startswith(a.expect_version):
+        if json.load(open(src)).get("scorer_version", "")[:3] < a.expect_version:   # this rule or a later version
             sys.exit("STOP: the pass marks of %s are not from scorer %s yet" % (a.pass_marks_from, a.expect_version))
         if not os.path.exists(os.path.join(o, "candidates_cvtest", "scores.csv")):
             sys.exit("STOP: %s has no saved CancerVerse candidates" % a.run)

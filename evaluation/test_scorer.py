@@ -209,12 +209,30 @@ def main():
     close(float(row13["val_froc_mean_all"]), 1.0); close(float(row13["val_ap_all"]), 1.0)
     close(float(row13["val_f1_at_thr"]), round(1 / 3, 4)); close(float(row13["val_dice_case_mean"]), round(1024 / 1296, 4))
     st13 = json.load(open(os.path.join(out13, "settings.json")))
-    assert st13["positive"] == [1] and st13["scorer_version"].startswith("1.3"), st13
+    assert st13["positive"] == [1] and st13["scorer_version"][:3] in ("1.3", "1.4"), st13
     with open(os.path.join(out13, "lesions.csv")) as fh:
         assert [r2["class"] for r2 in csv.DictReader(fh)] == ["1"]                 # the haemangioma is not a target
     with open(os.path.join(out13, "candidates.csv")) as fh:
         assert sum(r2["status"] == "neutral" for r2 in csv.DictReader(fh)) == 2     # c2 (ignore) + c7 (haemangioma)
     assert "neutral: ignore regions + class 2" in open(os.path.join(out13, "summary.md")).read()
+    # (3) 1.4 option --background-classes 2 (EXP-011b strict): the haemangioma becomes background, so c7 (wholly on it)
+    # is no longer neutral but a false positive (unverifiable: 144 voxels, < 10 mm, MCT) and c5's 8 voxels in it count
+    # in the Dice: answer 256 + 64 + 256 + 216 = 792, target 512, overlap 512 -> 1024 / 1304
+    out14 = os.path.join(tmp, "out14")
+    r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "scorer.py"), "--release", rel, "--cases",
+                        os.path.join(tmp, "cases.txt"), "--pred", pred, "--out", out14, "--bootstrap", "10",
+                        "--background-classes", "2"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    with open(os.path.join(out14, "candidates.csv")) as fh:
+        st14 = {(r2["case_id"], r2["candidate"]): r2["status"] for r2 in csv.DictReader(fh)}
+    assert st14[("MCT-LTDiag_A", "7")] == "unverifiable" and sum(v == "neutral" for v in st14.values()) == 1, st14
+    with open(os.path.join(out14, "metrics.csv")) as fh:
+        close(float(next(csv.DictReader(fh))["val_dice_case_mean"]), round(1024 / 1304, 4))
+    assert json.load(open(os.path.join(out14, "settings.json")))["background_classes"] == [2]
+    r = subprocess.run([sys.executable, "-I", os.path.join(HERE, "scorer.py"), "--release", rel, "--cases",
+                        os.path.join(tmp, "cases.txt"), "--pred", pred, "--out", out14 + "x", "--positive", "1,2",
+                        "--background-classes", "2"], capture_output=True, text=True)
+    assert r.returncode != 0                                                    # a class cannot be target and background
     # with the model's own patient scores (case A 0.2 < control 0.4) the AUROC must follow them: 0.0
     with open(os.path.join(pred, "patient_scores.csv"), "w", newline="") as fh:
         fh.write("case_id,score\nMCT-LTDiag_A,0.2\nPLC-CECT_B,0.4\n")
@@ -273,8 +291,13 @@ def main():
     assert all(np.nanmax(np.abs(d)) < 1e-12 for d in diffs.values() if np.isfinite(d).any())
     assert all(va[k] == vb[k] or va[k] != va[k] for k in va)
     assert all(CP.boot_p(d) == 1.0 for d in diffs.values() if (d == d).any())
+    # grouped bootstrap (EXP-011, since 1.4): both cases in one group are always drawn together; self-comparison = 0
+    va2, vb2, diffs2 = CP.paired_bootstrap(cd, cd, 25, groups=["p1", "p1"])
+    assert all(np.nanmax(np.abs(d)) < 1e-12 for d in diffs2.values() if np.isfinite(d).any())
+    assert all(va2[k] == vb2[k] or va2[k] != va2[k] for k in va2)
     print("PASS: scorer statuses, FROC points and means (both modes), AP, AUROC, malignant-only targets (1.3 default: "
-          "statuses, AP, operating point, Dice, best F1, command line; --positive 1,2 = 1.2 numbers), "
+          "statuses, AP, operating point, Dice, best F1, command line; --positive 1,2 = 1.2 numbers; 1.4 --background-classes "
+          "and grouped bootstrap), "
           "operating point (recall / precision / F1 / Dice), best-F1 threshold, patient_scores.csv, patient "
           "sensitivity / specificity and best patient threshold, command line, "
           "candidate converter (candidates, patient score, resume), paired comparison (McNemar, self-comparison)")

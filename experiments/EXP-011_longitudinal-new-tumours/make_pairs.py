@@ -4,7 +4,8 @@ CancerVerse scans. Tables only, no images (seconds on the login node).
 
 Rules (decided by the data lead 14 Dec 2026, choices D1-D3 of docs/notes/2026-12-14_exp011a_pair_benchmark_plan.md):
   * usable scans: CancerVerse v1 manifest rows not excluded; CancerVerse v2 standardisation rows with status ok
-    (qc/scans_b<B>_task_*.csv of each processed batch; tumour counts before the outline review, marked provisional);
+    (qc/scans_b<B>_task_*.csv of each processed batch); v2 tumour counts from cv_tables.lesions (on the grid, minus the
+    outlines ignored in that batch's review; provisional while a batch is not reviewed);
     scans without a date are left out.
   * D1: consecutive distinct dates of a patient. When a date has more than one scan, one is chosen: an outlined scan
     with a counted tumour first, then portal-venous, then late arterial, venous, early arterial, arterial,
@@ -19,6 +20,8 @@ Rules (decided by the data lead 14 Dec 2026, choices D1-D3 of docs/notes/2026-12
       prior_fragments_only  later scan with tumour, earlier scan outlined but without a counted tumour (exploratory)
       not_used              later scan not outlined or without a counted tumour (no labels to score)
   * split = the patient's split (every pair of a patient in that patient's split; v1 and v2 patients are disjoint).
+  * pair ids are stable: V1-NNNNN numbered within v1, V2B<B>-NNNNN within each v2 download batch (a patient's scans
+    are all in one batch), in patient and date order, so adding v2 batches never renumbers earlier pairs (14 Dec ids kept).
 Outputs (--out, default <HOPE_ROOT>/outputs/experiments/EXP-011a/pairs/): pairs.csv (pair_id, patient and scan ids: keep
 on disk), summary.md (counts only; also copied to the card's results/ with --card).
 
@@ -32,6 +35,9 @@ import shutil
 import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+import sys  # noqa: E402
+sys.path.insert(0, HERE)
+import cv_tables  # noqa: E402
 PHASE_ORDER = ["portal_venous", "arterial_late", "venous", "arterial_early", "arterial", "non-contrast", "not recorded", ""]
 COLS = ["scan", "patient", "split", "date", "day", "phase", "outlined", "tumours", "version", "batch", "provisional"]
 
@@ -46,6 +52,9 @@ def load_v1(project):
 
 
 def load_v2(project):
+    les = cv_tables.lesions(project, "v2")
+    counted = les[les.in_release].groupby("case_id").size()
+    prov = les.groupby("batch").provisional.first().to_dict() if len(les) else {}
     rows = []
     for f in sorted(glob.glob(os.path.join(project, "processed", "cancerverse_v2", "qc", "scans_b*_task_*.csv"))):
         t = pd.read_csv(f, dtype=str, keep_default_na=False)
@@ -53,8 +62,8 @@ def load_v2(project):
         b = os.path.basename(f).split("_")[1][1:]
         rows.append(pd.DataFrame({"scan": t.cv_id, "patient": t.patient, "split": t.split, "date": t.date, "day": t.day,
                                   "phase": t.phase, "outlined": t.outlined == "True",
-                                  "tumours": pd.to_numeric(t.lesions_on_grid, errors="coerce").fillna(0).astype(int),
-                                  "version": "v2", "batch": b, "provisional": True}))
+                                  "tumours": t.cv_id.map(counted).fillna(0).astype(int),
+                                  "version": "v2", "batch": b, "provisional": bool(prov.get(b, True))}))
     return pd.concat(rows)[COLS].drop_duplicates("scan") if rows else pd.DataFrame(columns=COLS)
 
 
@@ -89,7 +98,12 @@ def make(scans):
                         "current_tumours": b.tumours, "scans_on_prior_date": na, "scans_on_current_date": nb,
                         "tumour_counts_provisional": bool(a.provisional or b.provisional), "note": note})
     p = pd.DataFrame(out)
-    p.insert(0, "pair_id", ["%s-%05d" % (v.upper(), k) for k, v in enumerate(p.version, 1)])
+    group = [v.upper() if v == "v1" else "V2B%s" % b for v, b in zip(p.version, p.batch)]
+    count, ids = {}, []
+    for g in group:                       # rows are in patient and date order; numbered within each group
+        count[g] = count.get(g, 0) + 1
+        ids.append("%s-%05d" % (g, count[g]))
+    p.insert(0, "pair_id", ids)
     return p
 
 

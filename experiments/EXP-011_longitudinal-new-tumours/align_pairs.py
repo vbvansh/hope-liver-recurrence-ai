@@ -19,7 +19,9 @@ What, per pair of outputs/experiments/EXP-011a/pairs/pairs.csv (both scans = our
   5. one picture per pair for the data lead: axial + coronal through the current liver centre, and axial through the
      largest current tumour (if any): current scan | aligned earlier scan | current scan with outlines (green current liver, yellow aligned earlier liver, red current
      tumours, blue aligned earlier tumours); radiological view; caption = pair id + numbers (no patient ids).
-Storage (D7): warped files only for the sets given in --store (default: main); transform files and QC for all.
+Storage (D7): the warped image and liver only for the sets given in --store (default: main); since 18 Dec the small
+tumour maps (earlier labels, ids, covered mask) for every pair, so step 4 can label every set; transforms and QC for all.
+--versions v2 restricts the run to those pairs (the v2 array job).
 
 Outputs (--out, default <HOPE_ROOT>/outputs/experiments/EXP-011a/aligned/): <pair_id>/{shift.txt, affine.txt,
 bspline.txt, [prior_on_current, prior_liver_on_current, prior_label_on_current, prior_instances_on_current,
@@ -174,11 +176,11 @@ def align(itk, pr, project, out, store, threads):
                               ("coverage < %.1f" % FLAG_COVER, row["current_liver_covered"] < FLAG_COVER)) if bad]
     row["flag"] = "; ".join(flags)
     row["stored"] = pr.set in store
+    keep = [(w_lab, "prior_label_on_current", np.uint8), (covered, "covered", np.uint8)]
     if row["stored"]:
-        for arr, name, dt in ((w_img, "prior_on_current", np.int16), (w_liv, "prior_liver_on_current", np.uint8),
-                              (w_lab, "prior_label_on_current", np.uint8), (w_ins, "prior_instances_on_current", np.uint16),
-                              (covered, "covered", np.uint8)):
-            save_like(arr, f_img, os.path.join(folder, name + ".nii.gz"), dt)
+        keep = [(w_img, "prior_on_current", np.int16), (w_liv, "prior_liver_on_current", np.uint8)] + keep
+    for arr, name, dt in keep + [(w_ins, "prior_instances_on_current", np.uint16)]:   # ids last: marks the maps complete
+        save_like(arr, f_img, os.path.join(folder, name + ".nii.gz"), dt)
     cur_les = sitk.GetArrayFromImage(sitk.ReadImage(os.path.join(cd, "lesion_instances.nii.gz"))) \
         if os.path.exists(os.path.join(cd, "lesion_instances.nii.gz")) else np.zeros(f_arr.shape, np.uint16)
     cap = "%s | %s -> %s, %d days | liver Dice %.2f -> %.2f | edges %.2f -> %.2f | covered %.0f %%%s" % (
@@ -201,11 +203,12 @@ def main():
     ap.add_argument("--task", type=int, default=1)
     ap.add_argument("--per-task", type=int, default=10)
     ap.add_argument("--only", nargs="*", help="these pair ids only (tests)")
+    ap.add_argument("--versions", nargs="+", default=["v1", "v2"], help="only pairs of these CancerVerse versions")
     ap.add_argument("--threads", type=int, default=4)
     a = ap.parse_args()
     out = a.out or os.path.join(a.project, "outputs", "experiments", "EXP-011a", "aligned")
     pairs = pd.read_csv(a.pairs or os.path.join(a.project, "outputs", "experiments", "EXP-011a", "pairs", "pairs.csv"))
-    pairs = pairs[pairs.set.isin(a.sets)].reset_index(drop=True)
+    pairs = pairs[pairs.set.isin(a.sets) & pairs.version.isin(a.versions)].reset_index(drop=True)
     todo = pairs[pairs.pair_id.isin(a.only)] if a.only else pairs.iloc[(a.task - 1) * a.per_task: a.task * a.per_task]
     os.makedirs(os.path.join(out, "qc"), exist_ok=True)
     qc_path = os.path.join(out, "qc", ("task_%04d.csv" % a.task) if not a.only else "only_%d.csv" % os.getpid())

@@ -34,7 +34,7 @@ def arr(p):
 
 
 def sample(T, n_new, n_already, n_unsure, seed=0):
-    T = T[T.split.isin(["train", "val"])]
+    T = T[T.split.isin(["train", "val"]) & (T.set == "main")]   # main set: its aligned earlier scan is stored
     new = T[T.label == "new"]
     small = new[new.inplane_max_diameter_mm < 10]
     pick = [small.sample(min(len(small), n_new // 2), random_state=seed),

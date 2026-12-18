@@ -38,6 +38,8 @@ import SimpleITK as sitk
 from scipy import ndimage
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import cv_tables  # noqa: E402  (counted tumours of v1 and v2)
 IOU_MIN, SHARE_MIN, NEW_MM = 0.1, 0.1, 10.0
 TCOLS = ["pair_id", "version", "set", "split", "current_scan", "tumour_id", "label", "reason", "inplane_max_diameter_mm",
          "size_stratum", "voxels", "best_iou", "best_share_of_smaller", "distance_mm", "covered_share", "touches_prior_ignore",
@@ -171,10 +173,7 @@ def main():
     if a.only:
         stored = stored[stored.pair_id.isin(a.only)]
     calls = review_calls(aligned)
-    les = {}
-    for v in sorted(set(stored.version)):
-        les[v] = pd.read_csv(os.path.join(a.project, "processed", "cancerverse_%s" % v, "lesions.csv"), dtype={"case_id": str})
-        les[v] = les[v][les[v]["class"] == 1].assign(in_release=lambda d: d.in_release.astype(str) == "True")
+    les = {v: cv_tables.lesions(a.project, v) for v in sorted(set(stored.version))}
     os.makedirs(out, exist_ok=True)
     trows, prows, done = [], [], 0
     for k, (_, pr) in enumerate(stored.iterrows(), 1):
