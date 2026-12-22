@@ -10,6 +10,8 @@ not ignored. Batches without a review yet are marked provisional.
 
 lesions(project, version) -> DataFrame: case_id, lesion_id, inplane_max_diameter_mm, size_stratum, in_release, batch,
 provisional.
+ignored_outlines(project) -> ({cv_id: {lesion_id, ...}}, {reviewed batch, ...}): the v2 outlines set to ignore in the
+reviews (used by label_tumours.py to correct tumour maps that were aligned before their batch's review was applied).
 """
 import glob
 import os
@@ -35,14 +37,20 @@ def lesions(project, version):
     if not rows:
         return pd.DataFrame(columns=COLS)
     t = pd.concat(rows, ignore_index=True).drop_duplicates(["cv_id", "lesion_id"], keep="last")
-    reviewed, ignored = set(), set()
-    for f in glob.glob(os.path.join(project, "outputs", "cancerverse", "v2_general", "outline_check", "batch_*", "decisions.csv")):
-        reviewed.add(re.search(r"batch_(\d+)", f).group(1))
-        d = pd.read_csv(f, dtype={"cv_id": str})
-        ignored |= set(zip(d.loc[d.decision == "ignore", "cv_id"], d.loc[d.decision == "ignore", "lesion_id"].astype(int)))
+    ignored, reviewed = ignored_outlines(project)
     on_grid = t.on_grid.astype(str) == "True"
-    not_ign = [(c, int(i)) not in ignored for c, i in zip(t.cv_id, t.lesion_id)]
+    not_ign = [int(i) not in ignored.get(c, ()) for c, i in zip(t.cv_id, t.lesion_id)]
     out = pd.DataFrame({"case_id": t.cv_id, "lesion_id": t.lesion_id.astype(int), "inplane_max_diameter_mm": t.inplane_max_diameter_mm,
                         "size_stratum": t.size_stratum, "in_release": on_grid & pd.Series(not_ign, index=t.index),
                         "batch": t.batch, "provisional": ~t.batch.isin(reviewed)})
     return out[COLS].reset_index(drop=True)
+
+
+def ignored_outlines(project):
+    ignored, reviewed = {}, set()
+    for f in glob.glob(os.path.join(project, "outputs", "cancerverse", "v2_general", "outline_check", "batch_*", "decisions.csv")):
+        reviewed.add(re.search(r"batch_(\d+)", f).group(1))
+        d = pd.read_csv(f, dtype={"cv_id": str})
+        for c, i in zip(d.loc[d.decision == "ignore", "cv_id"], d.loc[d.decision == "ignore", "lesion_id"].astype(int)):
+            ignored.setdefault(c, set()).add(int(i))
+    return ignored, reviewed

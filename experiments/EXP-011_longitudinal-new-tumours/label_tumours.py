@@ -23,6 +23,9 @@ pairs.csv (counts per pair; pair_label = new (>= 1 new tumour) / none (only alre
 maps/<pair_id>/{lesion_label,lesion_instances}.nii.gz on the current grid (1 = new, 2 = already there, 3 = unsure or
 a current ignore region; instance ids kept for classes 1-2, so scorer 1.3 scores "new" with --positive 1 and all
 current tumours with --positive 1,2), summary.md (counts only). Rerunning recomputes everything (same result).
+The v2 outline reviews (decisions.csv per batch) are applied to both scans' maps here as well (ignored outline ->
+class 3, id 0), so pairs aligned before their batch's review was applied, or labelled before the relabel job, are
+still labelled with the reviewed outlines.
 
 Usage: python -I label_tumours.py [--only V1-00012 ...] [--out <dir>]
 """
@@ -66,12 +69,24 @@ def review_calls(aligned):
     return {r["pair_id"]: r[col].strip().lower() for r in csv.DictReader(open(p)) if r[col].strip()}
 
 
-def label_pair(pr, qc, call, project, aligned, out_maps, les):
+def apply_review(ins, lab, ids):
+    """Outlines the data lead set to ignore -> class 3, instance id 0 (what the relabel job does to the case files).
+    Needed for tumour maps aligned before their batch's review was applied (v2 batch 2: aligned 18 Dec, reviewed
+    22 Dec); a no-op when the files already carry the review."""
+    if ids:
+        m = np.isin(ins, sorted(ids))
+        lab[m], ins[m] = 3, 0
+
+
+def label_pair(pr, qc, call, project, aligned, out_maps, les, ignored=None):
+    ignored = ignored or {}
     cdir = os.path.join(project, "processed", "cancerverse_%s" % pr.version, "cases", pr.current_scan)
     adir = os.path.join(aligned, pr.pair_id)
     ref = sitk.ReadImage(os.path.join(cdir, "lesion_instances.nii.gz"))
     cur_ins, cur_lab = sitk.GetArrayFromImage(ref), arr(os.path.join(cdir, "lesion_label.nii.gz"))
     pri_ins, pri_lab = arr(os.path.join(adir, "prior_instances_on_current.nii.gz")), arr(os.path.join(adir, "prior_label_on_current.nii.gz"))
+    apply_review(cur_ins, cur_lab, ignored.get(pr.current_scan))
+    apply_review(pri_ins, pri_lab, ignored.get(pr.prior_scan))
     covered = arr(os.path.join(adir, "covered.nii.gz")) > 0
     unreliable = (call in ("poor", "unusable")) or (isinstance(qc.flag, str) and qc.flag and call != "good")
     why_unrel = ("alignment judged %s" % call) if call in ("poor", "unusable") else "alignment flagged, not judged good"
@@ -174,11 +189,12 @@ def main():
         stored = stored[stored.pair_id.isin(a.only)]
     calls = review_calls(aligned)
     les = {v: cv_tables.lesions(a.project, v) for v in sorted(set(stored.version))}
+    ignored = {"v1": {}, "v2": cv_tables.ignored_outlines(a.project)[0]}   # v1's review was applied before alignment
     os.makedirs(out, exist_ok=True)
     trows, prows, done = [], [], 0
     for k, (_, pr) in enumerate(stored.iterrows(), 1):
         rows, prow = label_pair(pr, qc.loc[pr.pair_id], calls.get(pr.pair_id, ""), a.project, aligned,
-                                os.path.join(out, "maps", pr.pair_id), les[pr.version])
+                                os.path.join(out, "maps", pr.pair_id), les[pr.version], ignored.get(pr.version))
         trows += rows
         prows.append(prow)
         done += 1
