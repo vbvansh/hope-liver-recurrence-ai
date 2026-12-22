@@ -23,6 +23,10 @@ Decisions (v2, after the data lead's look at the pictures): --decide with --keep
 --ignore <numbers> (all others kept) and --date writes <out>/decisions.csv (number, cv_id, lesion_id, decision,
 reviewed_by, date, where, giant, liver_share, distance_to_liver_mm, hu_kind: the columns of v1's decisions table) for
 cancerverse/v1_relabel.py --version v2. Numbers like 1-5,9.
+Rule from v2 batch 4 on (data lead, 22 Dec 2026: he ignored 172 of 172 such outlines in batches 1-3): outlines fully
+outside the crop are ignored without a picture review (decisions.csv: reviewed_by = the rule); their pictures are still
+drawn (spot checks) and --decide refuses a --keep number that points at one. --auto-ignore-outside / --no-auto-ignore-
+outside override the default (on for v2 batch >= 4, off otherwise).
 
 Usage: python -I v1_outline_check.py [--project <path>] [--limit N] [--version v2 --batch B]
        python -I v1_outline_check.py --version v2 --batch B --decide --keep 4,17 --date 2026-12-DD
@@ -89,6 +93,15 @@ def numbers(text):
     return out
 
 
+AUTO_RULE = "rule: fully outside the crop, no picture review (data lead, 2026-12-22)"
+
+
+def auto_ignore_default(args):
+    if args.auto_ignore_outside is not None:
+        return args.auto_ignore_outside
+    return args.version != "v1" and args.batch >= 4
+
+
 def decide(out, args):
     """decisions.csv from the data lead's answers (picture numbers)."""
     if (args.keep is None) == (args.ignore is None) or not args.date:
@@ -97,20 +110,29 @@ def decide(out, args):
     listed = numbers(args.keep if args.keep is not None else args.ignore)
     if not listed <= {int(r["number"]) for r in items}:
         sys.exit("picture numbers not in items.csv: %s" % sorted(listed - {int(r["number"]) for r in items}))
+    auto = auto_ignore_default(args)
+    outside = {int(r["number"]) for r in items if r["where"] == "fully outside the crop"} if auto else set()
+    if args.keep is not None and listed & outside:
+        sys.exit("STOP: --keep lists outlines fully outside the crop, which the rule ignores without review: %s "
+                 "(use --no-auto-ignore-outside to decide them by picture)" % sorted(listed & outside))
     rows = []
     for r in items:
         hit = int(r["number"]) in listed
         dec = ("keep" if hit else "ignore") if args.keep is not None else ("ignore" if hit else "keep")
+        by = "data lead"
+        if int(r["number"]) in outside:
+            dec, by = "ignore", AUTO_RULE
         rows.append({"number": r["number"], "cv_id": r["cv_id"], "lesion_id": r["lesion_id"], "decision": dec,
-                     "reviewed_by": "data lead", "date": args.date, "where": r["where"], "giant": r["giant"],
+                     "reviewed_by": by, "date": args.date, "where": r["where"], "giant": r["giant"],
                      "liver_share": r["liver_share"], "distance_to_liver_mm": r["distance_to_liver_mm"], "hu_kind": r["hu_kind"]})
     with open(os.path.join(out, "decisions.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0]) if rows else ["number", "cv_id", "lesion_id", "decision"],
                            lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
-    print("decisions: %d outlines, keep %d, ignore %d" % (len(rows), sum(r["decision"] == "keep" for r in rows),
-                                                          sum(r["decision"] == "ignore" for r in rows)))
+    print("decisions: %d outlines, keep %d, ignore %d (of them by the fully-outside rule: %d)" % (
+        len(rows), sum(r["decision"] == "keep" for r in rows), sum(r["decision"] == "ignore" for r in rows),
+        sum(r["reviewed_by"] == AUTO_RULE for r in rows)))
 
 
 def main():
@@ -124,6 +146,9 @@ def main():
     ap.add_argument("--keep", default=None, help="--decide: picture numbers kept (all others ignored)")
     ap.add_argument("--ignore", default=None, help="--decide: picture numbers ignored (all others kept)")
     ap.add_argument("--date", default="", help="--decide: date of the review")
+    ap.add_argument("--auto-ignore-outside", dest="auto_ignore_outside", action="store_true", default=None,
+                    help="--decide: outlines fully outside the crop -> ignore without review (default for v2 batch >= 4)")
+    ap.add_argument("--no-auto-ignore-outside", dest="auto_ignore_outside", action="store_false")
     args = ap.parse_args()
     P = args.project
     list_dir, rel_dir, _ = V.VERSIONS[args.version]
