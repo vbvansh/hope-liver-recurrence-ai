@@ -51,6 +51,22 @@ python -I experiments/EXP-011_longitudinal-new-tumours/make_pairs.py --card expe
 | Size strata | < 10, 10–19, 20–29, ≥ 30 mm (native scan, voxel centres) |
 | Ignore regions | class 3 never counted as true or false positive |
 
+### EXP-011b: data, scoring and decision rule (written 23 Dec 2026, before any training)
+
+Round 1 = CancerVerse v1 + v2 batches 1-3, main set (tumours on both dates, both portal-venous, reliable alignment): 733 training / 138 validation / 222 test pairs (340 / 60 / 104 patients, no patient in two splits); tumours on the later scans: 3,712 new, 5,649 already there, 1,547 unsure (neutral). Test-only tables without retraining: tumour appears (clean before), tumour gone (clean now), clean -> clean.
+
+Scoring: `evaluate_011b.sh` (strict = headline, lenient, all tumours; pass marks from at most 3 validation pairs per patient; intervals by bootstrap over patients). Checked on made-up predictions with hand-computed answers.
+
+Decision rule (proposed, to be confirmed by the data lead before the results are opened). Main measure: strict-view FROC mean over all new tumours on the 222 test pairs, B - A, 95 % interval over patients.
+
+| Result | Reading | Next |
+|---|---|---|
+| interval above 0 | the earlier scan helps | build on B (old tumour outlines as input, change image) |
+| interval includes 0 | not decided by one training | look at false alarms on old tumours and at the subgroups; 5-fold check only if the difference is worth having |
+| interval below 0 | the raw earlier scan hurts | find out why (alignment, time gap, tumour size) before any new model |
+
+Always reported next to it: missed new tumours (all, < 20 mm), false alarms per pair, false alarms on already-there tumours, HCC (v1) and other cancers (v2) separately, and the three test-only tables.
+
 ## 6. Results
 
 **011a step 1 (2026-12-14): pair list**, CancerVerse v1 (v2 added after each batch): 1,222 pairs of consecutive dates in 522 patients:

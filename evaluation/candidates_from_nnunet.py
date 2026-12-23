@@ -102,7 +102,8 @@ def main():
             if need_cand:
                 lesion = prob[classes].astype(np.float32).sum(axis=0)
                 cd = os.path.join(args.release, "cases", cid)
-                ref = next(os.path.join(cd, n) for n in ("image_pvp.nii.gz", "image_ap.nii.gz", "image_dp.nii.gz", "image_nc.nii.gz", "image.nii.gz")  # image.nii.gz: CancerVerse v1
+                ref = next(os.path.join(cd, n) for n in ("image_pvp.nii.gz", "image_ap.nii.gz", "image_dp.nii.gz", "image_nc.nii.gz", "image.nii.gz",  # image.nii.gz: CancerVerse v1
+                                                      "lesion_label.nii.gz")  # EXP-011b pair release: label maps only
                            if os.path.exists(os.path.join(cd, n)))
                 refimg = sitk.ReadImage(ref)
                 if tuple(reversed(refimg.GetSize())) != lesion.shape:
