@@ -18,7 +18,12 @@ Rules (decided by the data lead 14 Dec 2026, choices D1-D3 of docs/notes/2026-12
       prior_not_outlined    later scan with tumour, earlier scan not outlined (D3: exploratory; an empty mask is not
                             proof of no tumour until the CancerVerse authors answer)
       prior_fragments_only  later scan with tumour, earlier scan outlined but without a counted tumour (exploratory)
-      not_used              later scan not outlined or without a counted tumour (no labels to score)
+      gone                  earlier scan with tumour, later scan's mask empty (test-only table of EXP-011b)
+      clean                 both masks empty (test-only table of EXP-011b)
+      not_used              the rest: later scan (or the earlier scan of an empty later one) outlined, but without a
+                            counted tumour (only fragments / rejected outlines)
+    An empty mask = reviewed by the CancerVerse radiologists, no liver tumour found (authors' answer + data lead,
+    22 Dec 2026), so prior_not_outlined pairs are "tumour appears in a clean liver".
   * split = the patient's split (every pair of a patient in that patient's split; v1 and v2 patients are disjoint).
   * pair ids are stable: V1-NNNNN numbered within v1, V2B<B>-NNNNN within each v2 download batch (a patient's scans
     are all in one batch), in patient and date order, so adding v2 batches never renumbers earlier pairs (14 Dec ids kept).
@@ -85,6 +90,8 @@ def make(scans):
             a_t, b_t = a.outlined and a.tumours > 0, b.outlined and b.tumours > 0
             if not b_t:
                 s, note = "not_used", "later scan not outlined" if not b.outlined else "later scan without a counted tumour"
+                if not b.outlined and (a_t or not a.outlined):
+                    s = "gone" if a_t else "clean"
             elif a_t:
                 s, note = ("main" if a.phase == b.phase == "portal_venous" else "other_phase"), ""
             elif not a.outlined:
@@ -111,15 +118,16 @@ def summary(p, scans):
     L = ["# EXP-011a: follow-up pairs (counts only)", "",
          "Consecutive distinct dates of a patient; sets and rules in make_pairs.py (choices D1-D3, 14 Dec 2026). "
          "v2 tumour counts are provisional until its outline review.", "",
-         "| Version | Usable dated scans | Patients | Pairs | main | other_phase | prior_not_outlined | prior_fragments_only | not_used |",
-         "|---|---|---|---|---|---|---|---|---|"]
+         "| Version | Usable dated scans | Patients | Pairs | main | other_phase | prior_not_outlined | prior_fragments_only | gone | clean | not_used |",
+         "|---|---|---|---|---|---|---|---|---|---|---|"]
     for v in sorted(set(p.version)):
         q = p[p.version == v]
         c = q.set.value_counts()
         n_s = int(((scans.version == v) & (scans.day.str.len() > 0)).sum())
-        L.append("| %s | %d | %d | %d | %d | %d | %d | %d | %d |" % (
+        L.append("| %s | %d | %d | %d | %d | %d | %d | %d | %d | %d | %d |" % (
             v, n_s, scans[scans.version == v].patient.nunique(), len(q), c.get("main", 0), c.get("other_phase", 0),
-            c.get("prior_not_outlined", 0), c.get("prior_fragments_only", 0), c.get("not_used", 0)))
+            c.get("prior_not_outlined", 0), c.get("prior_fragments_only", 0),
+            c.get("gone", 0), c.get("clean", 0), c.get("not_used", 0)))
     L += ["", "| Version | Set | Pairs | Patients | train / val / test pairs | Gap days median (IQR) | Tumours on the later scans |",
           "|---|---|---|---|---|---|---|"]
     for (v, s), q in p[p.set != "not_used"].groupby(["version", "set"]):
@@ -141,11 +149,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--project", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "others")))
     ap.add_argument("--out", default=None)
+    ap.add_argument("--v2-batches", nargs="+", default=None, help="only these v2 download batches (EXP-011b round 1: 1 2 3)")
     ap.add_argument("--card", default=None, help="card folder: summary.md copied to results/EXP-011a_pairs_summary.md")
     a = ap.parse_args()
     out = a.out or os.path.join(a.project, "outputs", "experiments", "EXP-011a", "pairs")
     os.makedirs(out, exist_ok=True)
     scans = pd.concat([load_v1(a.project), load_v2(a.project)])
+    if a.v2_batches:
+        scans = scans[(scans.version == "v1") | scans.batch.isin(a.v2_batches)]
     if scans.scan.duplicated().any() or scans.groupby("patient").version.nunique().max() > 1:
         raise SystemExit("STOP: a scan or a patient appears twice (v1 and v2 must be disjoint)")
     if (scans.groupby("patient").split.nunique() > 1).any():

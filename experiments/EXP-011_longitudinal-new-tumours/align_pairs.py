@@ -200,6 +200,7 @@ def main():
     ap.add_argument("--out", default=None, help="default <project>/outputs/experiments/EXP-011a/aligned")
     ap.add_argument("--sets", nargs="+", default=["main", "other_phase", "prior_not_outlined", "prior_fragments_only"])
     ap.add_argument("--store", nargs="+", default=["main"], help="sets whose warped files are kept (D7)")
+    ap.add_argument("--splits", nargs="+", default=["train", "val", "test"], help="only pairs of these splits")
     ap.add_argument("--task", type=int, default=1)
     ap.add_argument("--per-task", type=int, default=10)
     ap.add_argument("--only", nargs="*", help="these pair ids only (tests)")
@@ -208,7 +209,7 @@ def main():
     a = ap.parse_args()
     out = a.out or os.path.join(a.project, "outputs", "experiments", "EXP-011a", "aligned")
     pairs = pd.read_csv(a.pairs or os.path.join(a.project, "outputs", "experiments", "EXP-011a", "pairs", "pairs.csv"))
-    pairs = pairs[pairs.set.isin(a.sets) & pairs.version.isin(a.versions)].reset_index(drop=True)
+    pairs = pairs[pairs.set.isin(a.sets) & pairs.version.isin(a.versions) & pairs.split.isin(a.splits)].reset_index(drop=True)
     todo = pairs[pairs.pair_id.isin(a.only)] if a.only else pairs.iloc[(a.task - 1) * a.per_task: a.task * a.per_task]
     os.makedirs(os.path.join(out, "qc"), exist_ok=True)
     qc_path = os.path.join(out, "qc", ("task_%04d.csv" % a.task) if not a.only else "only_%d.csv" % os.getpid())
@@ -223,8 +224,9 @@ def main():
         if fh.tell() == 0:
             w.writeheader()
         for k, (_, pr) in enumerate(todo.iterrows(), 1):
-            if pr.pair_id in done:
-                continue
+            need = ["prior_instances_on_current"] + (["prior_on_current"] if pr.set in a.store else [])
+            if pr.pair_id in done and all(os.path.exists(os.path.join(out, pr.pair_id, x + ".nii.gz")) for x in need):
+                continue   # aligned and every file this run would store exists (else aligned again; readers keep one ok row)
             try:
                 row = align(itk, pr, a.project, out, set(a.store), a.threads)
             except Exception as e:  # recorded; the task goes on
