@@ -2,8 +2,9 @@
 # CancerVerse (external, research only, CC BY-NC-ND 4.0): download chosen CT volumes (SHA-256 checked) into
 # data/CancerVerse/ct/<cv_id>/ct.nii.gz and extract only their liver masks from the label archive.
 # Arguments: subset names in outputs/cancerverse/subsets/ (default: pilot_all_dates hcc_visual_review).
-# Resumable: finished files are skipped. Submit from the repo folder:
-#   qsub data_pipeline/jobs/cancerverse_download.sh [subset ...]
+# Resumable: finished files are skipped. Parallel downloads: CV_DL_WORKERS (default 4; 22 Dec 2026 the server gave
+# only ~0.6 MB/s per connection, so use more, e.g. 16). Submit from the repo folder:
+#   qsub [-v CV_DL_WORKERS=16] data_pipeline/jobs/cancerverse_download.sh [subset ...]
 #$ -S /bin/bash
 #$ -N hope_cv_dl
 #$ -pe smp 2
@@ -21,7 +22,7 @@ df -h "$HOPE_ROOT" | tail -1
 status=0
 "$HOPE_PYTHON" -I -u data_pipeline/explore/cancerverse_download.py --lists "${lists[@]}" \
     --out "$HOPE_ROOT/data/CancerVerse/ct" --archive "$HOPE_ROOT/data/CancerVerse/labels/CancerVerse_Label.tar.gz" \
-    --workers 4 || status=$?
+    --workers "${CV_DL_WORKERS:-4}" || status=$?
 df -h "$HOPE_ROOT" | tail -1
 echo "Job finished $(date), exit status $status"
 exit $status
