@@ -94,13 +94,37 @@ Picture check by the data lead: the flagged pairs + 20 random main pairs.
 
 **011a step 4 (2026-12-15): labels of the later scan's tumours** (`label_tumours.py`, rule D4; after the data lead's alignment grades: 7 of 52 pictures poor): main set 250 pairs, 1,235 tumours: **new 389** (< 10 mm 213, 10–19 136, 20–29 30, ≥ 30 10), already there 675, unsure 171 (132 within 10 mm of an earlier tumour without real overlap, 29 touching an earlier ignore region, 9 in poorly aligned pairs, 1 not covered). Test: 33 pairs, 65 new tumours in 12 pairs. Already-there tumours: volume ratio later / earlier median 0.98. Full table: `results/EXP-011a_labels_summary.md`. Step 5: 30 label pictures (training / validation pairs only) for the data lead's check before the rule is frozen.
 
+**011b round 1 (2026-12-24): model A (later scan only) vs model B (+ aligned earlier scan)**; test opened once, pass marks from validation; full tables `results/EXP-011b_summary.md`, `EXP-011b_compare_*.md`.
+
+| Test, 222 pairs, 744 new tumours (strict view) | A | B | B - A (95 % interval over patients) |
+|---|---|---|---|
+| **FROC mean, all new tumours (main measure)** | 0.331 | **0.654** | **+0.323 (+0.273 to +0.371)** |
+| FROC mean, < 20 mm | 0.350 | 0.666 | +0.316 (+0.265 to +0.363) |
+| New tumours found / missed (missed < 20 mm) | 385 / 359 (306) | 541 / 203 (177) | share found +0.210 (+0.143 to +0.276) |
+| False alarms per pair (of them on already-there tumours) | 2.43 (320 of 539) | 0.80 (62 of 178) | -1.63 (-2.09 to -1.20) |
+| "Any new tumour?" per pair, AUROC (188 pairs) | 0.811 | 0.910 | +0.100 (+0.027 to +0.175) |
+| HCC pairs only (33 pairs, 65 new tumours), FROC mean | 0.363 | 0.530 | +0.167 (+0.095 to +0.352) |
+| Other cancers (189 pairs), FROC mean | 0.322 | 0.666 | +0.344 (+0.295 to +0.395) |
+| Lenient view (old tumours neutral), FROC mean | 0.488 | 0.713 | +0.225 (+0.176 to +0.268) |
+| All tumours as targets: found at the pass mark | 1,541 of 1,760 | 1,525 of 1,760 | -0.009 (-0.023 to +0.004) |
+
+| Test-only pairs | Pairs | A | B |
+|---|---|---|---|
+| Tumour appears (clean before): new tumours found | 73 | 124 of 355 (35 %) | 196 of 355 (55 %) |
+| Tumour gone (clean now): false alarms per pair / pairs with one | 48 | 1.83 / 75 % | 1.23 / 65 % |
+| Clean -> clean: false alarms per pair / pairs with one | 113 | 1.38 / 67 % | 1.02 / 52 % |
+
+By the rule written before training the earlier scan **helps** (interval above 0). The first scoring job stopped at its own cross-check: the summary table left out 2 second detections of the same tumour (`FP_duplicate`) that the scorer counts; fixed, scorer numbers unchanged.
+
 ## 7. What we learned
 
 The HCC main set alone is small (33 test pairs): EXP-011b needs the v2 pairs (≈ 1,300 more portal-venous pairs, mostly metastases) for training and a larger test set; HCC stays a separately reported subgroup.
 
+011b: (1) The earlier scan roughly doubles the main measure. (2) It does not make the detector see more tumours overall (87 vs 88 % of all tumours found): it tells **new from old**; false alarms on old tumours fall from 320 to 62. (3) Holds for HCC and for other cancers; the HCC group is small (16 patients). (4) Weak spots of B: false alarms on 52 % of clean follow-ups, and only 55 % of the tumours that appear in a clean liver are found. Both models were trained only on pairs with tumours on both dates, so they have never seen a clean scan (likely reason, not tested). (5) Limits: one training per model, labels come from a rule on outlines drawn independently per date, one data source.
+
 ## 8. Next step
 
-011a step 2: align the earlier scan onto the current one, tested on 3 pairs, then an array job for the v1 pairs; alignment pictures for the data lead.
+To decide by the data lead. Suggested: train B again with the clean scans added (the training pairs of the types appears / gone / clean), everything else unchanged, to reduce false alarms on clean follow-ups and to find more tumours that appear.
 
 ## 9. Files
 

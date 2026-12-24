@@ -51,14 +51,14 @@ def load(base, split):
         p = per[r["case_id"]]
         p[0] += 1; p[1] += hit; p[2] += small; p[3] += small and hit
     for r in rows_of(os.path.join(s, "candidates.csv")):
-        if r["status"] in ("FP", "unverifiable") and float(r["score"]) >= thr:
+        if r["status"] not in ("TP", "neutral") and float(r["score"]) >= thr:   # as the scorer: also a 2nd detection of a tumour
             per[r["case_id"]][4] += 1
     m = rows_of(os.path.join(s, "metrics.csv"))[0]
     a = np.array([per[c] for c in cases], float)
     n, f, fp = a[:, 0].sum(), a[:, 1].sum(), a[:, 4].sum()
     for name, mine in (("val_recall_at_thr", f / n if n else None), ("val_precision_at_thr", f / (f + fp) if f + fp else None)):
         if mine is not None and m[name] != "" and abs(float(m[name]) - mine) > 6e-4:
-            sys.exit("STOP: %s of %s differs from the scorer (%s vs %.4f)" % (name, split, m[name], mine))
+            sys.exit("STOP: %s of %s differs: scorer %s, this table %.4f" % (name, split, m[name], mine))
     return cases, a, m, marks
 
 
