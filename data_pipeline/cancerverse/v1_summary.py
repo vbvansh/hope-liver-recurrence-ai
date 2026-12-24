@@ -22,7 +22,7 @@ _and_next_experiments.md); its checks must pass before the raw downloads are del
 Version 2 (23 Dec 2026): --version v2 does the same for processed/cancerverse_v2, built in 5 download batches: tables
 qc/{scans,lesions}_b<B>_task_*.csv (a scan processed twice: its last ok row counts), decisions.csv of every batch (picture
 names b<B>_<number>), backups processed/cancerverse_v2_replaced_review, columns batch and diagnosis (from the ICD-10
-group), the single-slice "scan" excluded with a plain reason, and a check that no patient is also in v1. --batches 1 2 3
+group), scans that failed excluded with the reason in outputs/cancerverse/v2_general/unusable_scans.csv, and a check that no patient is also in v1. --batches 1 2 3
 restricts it to finished batches (tests). Since 22 Dec 2026 an empty CancerVerse outline means "no liver tumour found by
 the CancerVerse radiologists" (authors' answer, data lead's decision); the flag "outlined = False" is unchanged.
 
@@ -92,9 +92,13 @@ def load(project, release, version="v1", batches=None):
     std = tables("scans")
     std["_ok"] = std["status"].str.startswith("ok")          # a scan processed twice: the last ok row, else the last row
     std = std.sort_values("_ok", kind="stable").drop_duplicates("cv_id", keep="last").drop(columns="_ok").sort_index()
-    single = std["status"].str.startswith("failed")
-    for i in std.index[single]:                                # the one "scan" with a single slice (16 Dec 2026)
-        std.loc[i, "status"] = "excluded: single slice, not a CT volume"
+    # scans that could not be processed at all, with the reason found by looking into each (unusable_scans.csv)
+    known = dict(read(os.path.join(ld, "unusable_scans.csv"))[["cv_id", "reason"]].values)
+    failed = std["status"].str.startswith("failed")
+    unknown = int((~std["cv_id"][failed].isin(known)).sum())
+    if unknown:
+        raise SystemExit("STOP: %d scans failed in the standardisation without a reason in unusable_scans.csv" % unknown)
+    std.loc[failed, "status"] = "excluded: " + std["cv_id"][failed].map(known)
     les = tables("lesions").drop_duplicates(["cv_id", "component"], keep="last")   # fragments have no lesion_id
     dec = []
     for f in sorted(glob.glob(os.path.join(ld, "outline_check", "batch_*", "decisions.csv"))):
@@ -108,8 +112,6 @@ def load(project, release, version="v1", batches=None):
     if batches:
         scans = scans[scans["batch"] != ""]
         pats = pats[pats["patient"].isin(set(scans["patient"]))]
-    if int(single.sum()) > 1:
-        raise SystemExit("STOP: %d scans failed in the standardisation (1 expected)" % int(single.sum()))
     return scans.reset_index(drop=True), pats.reset_index(drop=True), std, les, dec, all_pats
 
 
