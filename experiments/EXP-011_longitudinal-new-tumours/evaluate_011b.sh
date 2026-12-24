@@ -17,8 +17,8 @@
 # Environment for tests: ROOT, BASE, REL, XREL, OUTDIR, RUN_A / RUN_B, ID_A / ID_B, TR, BOOT, CARD.
 #$ -S /bin/bash
 #$ -N hope_eval011b
-#$ -pe smp 2
-#$ -l tmem=8G
+#$ -pe smp 6
+#$ -l tmem=4G
 #$ -l h_rt=12:00:00
 #$ -cwd
 #$ -j y
@@ -55,9 +55,28 @@ score() {   # <view> <run> <split> <release> <case list> <candidates> <positive>
         --background-classes "$8" --bootstrap 0 --threshold "$9" --patient-threshold "${10}" > /dev/null \
         || { echo "SCORER FAILED ($1 $2 $3)"; return 1; }
 }
-pick() { python3 -c "
+pick() { "$HOPE_PYTHON" -I -c "
 import json,sys; v=json.load(open(sys.argv[1]))[sys.argv[2]]; print(repr(0.5 if v!=v else v))" "$1" "$2"; }
 
+one_view() {   # <view> <run> <new-tumour mark> <pair mark> <all-tumours mark> <candidates>
+    local view=$1 run=$2 T=$3 P=$4 TA=$5 C=$6 L="$REL/lists" X="$XREL/lists" s
+    local D="$W/$view/outputs/experiments/$run" pos=1 bg="" t=$T kind=new; mkdir -p "$D"
+    [ "$view" = strict ] && bg=2; [ "$view" = all ] && { pos=1,2; t=$TA; kind=all; }
+    "$HOPE_PYTHON" -I -c "
+import json,sys; json.dump({'lesion_threshold': float(sys.argv[1]), 'patient_threshold': float(sys.argv[2]),
+    'rule': 'validation (val_passmark): lesion best F1, pair best specificity at >= 95 % sensitivity'}, open(sys.argv[3],'w'), indent=1)" "$t" "$P" "$D/pass_marks.json"
+    for s in val:val valpair:val_pairlevel test:test testpair:test_pairlevel; do
+        score $view "$run" "${s%%:*}" "$REL" "$L/${s##*:}.txt" "$C/${kind}_$(echo "${s%%:*}" | sed 's/pair//')" $pos "$bg" "$t" "$P" || return 1
+    done
+    for s in testv1 testv2; do
+        score $view "$run" $s "$REL" "$W/lists/$s.txt" "$C/${kind}_test" $pos "$bg" "$t" "$P" || return 1
+    done
+    if [ "$view" = strict ] && [ "$EXTRA" = 1 ]; then
+        for s in appears gone clean appears_pvpv gone_pvpv clean_pvpv extrapair:all_pairlevel; do
+            score strict "$run" "${s%%:*}" "$XREL" "$X/${s##*:}.txt" "$C/new_extra" 1 2 "$t" "$P" || return 1
+        done
+    fi
+}
 one_model() {   # <run> <dataset id>
     local run=$1 F O C s c view; F=$(fold "$1" "$2"); O="$ROOT/outputs/experiments/$run"; C="$W/candidates/$run"
     for s in val test extra; do
@@ -69,7 +88,7 @@ one_model() {   # <run> <dataset id>
         "${PY[@]}" evaluation/candidates_from_nnunet.py --npz-dir "$npz" --release "$rel" --out "$C/all_$s" --classes 1,2 \
             --patient-classes 1,2 > /dev/null || { echo "CANDIDATES FAILED ($run all $s)"; return 1; }
     done
-    local L="$REL/lists" X="$XREL/lists"
+    local L="$REL/lists"
     score ../choose/strict "$run" pm "$REL" "$L/val_passmark.txt" "$C/new_val" 1 2 0.5 0.5 || return 1
     score ../choose/pair "$run" pm "$REL" "$W/lists/passmark_pairlevel.txt" "$C/new_val" 1 2 0.5 0.5 || return 1
     score ../choose/all "$run" pm "$REL" "$L/val_passmark.txt" "$C/all_val" 1,2 "" 0.5 0.5 || return 1
@@ -78,24 +97,10 @@ one_model() {   # <run> <dataset id>
     TA=$(pick "$W/../choose/all/$J" best_f1_threshold)
     [ -n "$T" ] && [ -n "$P" ] && [ -n "$TA" ] || { echo "PASS MARK CHOICE FAILED ($run)"; return 1; }
     echo "$run pass marks (validation): new tumour $T, pair $P, all tumours $TA"
-    for view in strict lenient all; do
-        local D="$W/$view/outputs/experiments/$run" pos=1 bg="" t=$T kind=new; mkdir -p "$D"
-        [ "$view" = strict ] && bg=2; [ "$view" = all ] && { pos=1,2; t=$TA; kind=all; }
-        python3 -c "
-import json,sys; json.dump({'lesion_threshold': float(sys.argv[1]), 'patient_threshold': float(sys.argv[2]),
-    'rule': 'validation (val_passmark): lesion best F1, pair best specificity at >= 95 % sensitivity'}, open(sys.argv[3],'w'), indent=1)" "$t" "$P" "$D/pass_marks.json"
-        for s in val:val valpair:val_pairlevel test:test testpair:test_pairlevel; do
-            score $view "$run" "${s%%:*}" "$REL" "$L/${s##*:}.txt" "$C/${kind}_$(echo "${s%%:*}" | sed 's/pair//')" $pos "$bg" "$t" "$P" || return 1
-        done
-        for s in testv1 testv2; do
-            score $view "$run" $s "$REL" "$W/lists/$s.txt" "$C/${kind}_test" $pos "$bg" "$t" "$P" || return 1
-        done
-        if [ "$view" = strict ] && [ "$EXTRA" = 1 ]; then
-            for s in appears gone clean appears_pvpv gone_pvpv clean_pvpv extrapair:all_pairlevel; do
-                score strict "$run" "${s%%:*}" "$XREL" "$X/${s##*:}.txt" "$C/new_extra" 1 2 "$t" "$P" || return 1
-            done
-        fi
-    done
+    local pids="" v ok=0
+    for v in strict lenient all; do one_view "$v" "$run" "$T" "$P" "$TA" "$C" & pids="$pids $!"; done   # side by side
+    for v in $pids; do wait "$v" || ok=1; done
+    return $ok
 }
 W0="$W"; W="$W/views"; mkdir -p "$W"; cp -r "$W0/lists" "$W/"
 one_model "$RUN_A" "$ID_A" & pa=$!
