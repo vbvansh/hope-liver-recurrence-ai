@@ -351,7 +351,7 @@ def check_scan(job):
     if bool(info.get("outlined")) != job["outlined"]:
         bad.append(("P6 case.json", "outlined flag differs"))
     if job["outlined"]:
-        if info["lesions"]["native"] != len(job["ids"]) or info["lesions"]["on_grid"] != len(job["ids"]):
+        if info["lesions"]["native"] != job["n_native"] or info["lesions"]["on_grid"] != len(job["ids"]):
             bad.append(("P6 case.json", "lesion counts differ from lesions.csv"))
         if job["reviewed"] and "review" not in info:
             bad.append(("P6 case.json", "review not recorded"))
@@ -520,6 +520,7 @@ def main():
 
     # per-scan checks
     ids = lesions[lesions["in_release"]].groupby("case_id")["lesion_id"].apply(lambda s: sorted(int(v) for v in s)).to_dict()
+    native = lesions[lesions["class"] == "1"].groupby("case_id").size().to_dict()   # a tiny tumour can miss the 1 mm grid
     rev = dec.groupby("cv_id")["lesion_id"].apply(list).to_dict()
     ig_grid = lesions[(lesions["change"] == "outline review: ignore") & (lesions["on_grid"] == "True")]
     ig_grid = ig_grid.groupby("case_id")["lesion_id"].apply(lambda s: [int(v) for v in s]).to_dict()
@@ -528,7 +529,7 @@ def main():
     for _, r in manifest.iterrows():
         cv = r["case_id"]
         jobs.append({"cv_id": cv, "dir": os.path.join(release, "cases", cv), "excluded": bool(r["excluded"]),
-                     "outlined": bool(r["outlined"]), "ids": ids.get(cv, []), "patient": r["patient"], "split": r["split"],
+                     "outlined": bool(r["outlined"]), "ids": ids.get(cv, []), "n_native": native.get(cv, 0), "patient": r["patient"], "split": r["split"],
                      "phase": phase_of[cv], "reviewed": cv in rev,
                      "reviewed_on_grid": ig_grid.get(cv, []), "backup_dir": os.path.join(backup, "cases", cv),
                      "native_liver": os.path.join(P, "outputs", "liver_masks", "CancerVerse", cv, "liver_ct.nii.gz"),
