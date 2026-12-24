@@ -57,7 +57,7 @@ Round 1 = CancerVerse v1 + v2 batches 1-3, main set (tumours on both dates, both
 
 Scoring: `evaluate_011b.sh` (strict = headline, lenient, all tumours; pass marks from at most 3 validation pairs per patient; intervals by bootstrap over patients). Checked on made-up predictions with hand-computed answers.
 
-Decision rule (proposed, to be confirmed by the data lead before the results are opened). Main measure: strict-view FROC mean over all new tumours on the 222 test pairs, B - A, 95 % interval over patients.
+Decision rule (written 23 Dec before training; accepted by the data lead 24 Dec 2026 before any result was opened). Main measure: strict-view FROC mean over all new tumours on the 222 test pairs, B - A, 95 % interval over patients.
 
 | Result | Reading | Next |
 |---|---|---|
