@@ -19,6 +19,9 @@ Outputs:
     earlier scan aligned onto it (links)
 Rerunning rewrites the tables, skips finished maps and adds missing links.
 
+Other splits (EXP-012, 25 Dec 2026): --split train / val --pvpv-only --models B with their own --release and --images
+make the same thing for training or validation pairs (the added training pairs and the clean validation pairs).
+
 Usage: python -I make_extra_tests.py [--limit N]   (needs the stored alignments of these pairs: align_pairs.sh --sets
 prior_not_outlined gone clean --splits test --store main prior_not_outlined gone clean)
 """
@@ -47,6 +50,9 @@ def main():
     ap.add_argument("--aligned", default=None)
     ap.add_argument("--release", default=None)
     ap.add_argument("--images", default=None)
+    ap.add_argument("--split", default="test", choices=["train", "val", "test"])
+    ap.add_argument("--pvpv-only", action="store_true", help="only pairs with both scans portal-venous")
+    ap.add_argument("--models", nargs="+", default=["A", "B"], choices=["A", "B"], help="which input folders to make")
     ap.add_argument("--limit", type=int, default=0, help="first N pairs of each type (tests)")
     a = ap.parse_args()
     P = a.project
@@ -55,7 +61,11 @@ def main():
     rel = a.release or os.path.join(E, "EXP-011b", "extra_release")
     images = a.images or os.path.join(P, "processed", "nnunet", "exp011b_extra")
     pairs = pd.read_csv(a.pairs or os.path.join(E, "EXP-011a", "pairs", "pairs.csv"))
-    pairs = pairs[(pairs.split == "test") & pairs.set.isin(TYPES)].copy()
+    if a.split != "test" and not (a.release and a.images):
+        sys.exit("STOP: --split %s needs its own --release and --images" % a.split)
+    pairs = pairs[(pairs.split == a.split) & pairs.set.isin(TYPES)].copy()
+    if a.pvpv_only:
+        pairs = pairs[(pairs.prior_phase == "portal_venous") & (pairs.current_phase == "portal_venous")]
     pairs["type"] = pairs.set.map(TYPES)
     if a.limit:
         pairs = pairs.groupby("type").head(a.limit)
@@ -64,7 +74,7 @@ def main():
     calls = LT.review_calls(aligned) if os.path.exists(os.path.join(aligned, "review_sheet.csv")) else {}
     has = pairs.pair_id.map(lambda p: p in qc.index and all(os.path.exists(os.path.join(aligned, p, x + ".nii.gz"))
                                                             for x in ("prior_on_current", "prior_instances_on_current")))
-    print("test pairs %d, aligned with stored files %d" % (len(pairs), int(has.sum())))
+    print("%s pairs %d, aligned with stored files %d" % (a.split, len(pairs), int(has.sum())))
     use = pairs[has]
     call = use.pair_id.map(lambda p: calls.get(p, ""))
     flagged = use.pair_id.map(lambda p: isinstance(qc.flag[p], str) and bool(qc.flag[p]))
@@ -99,6 +109,8 @@ def main():
                       "pair_label": label, "type": pr["type"], "patient": pr.patient, "split": pr.split, "version": pr.version,
                       "pvpv": pr.prior_phase == pr.current_phase == "portal_venous"})
         for model, nch in (("A", 1), ("B", 2)):
+            if model not in a.models:
+                continue
             os.makedirs(os.path.join(images, model), exist_ok=True)
             for c, src in enumerate([os.path.join(cur, "image.nii.gz"),
                                      os.path.join(aligned, pr.pair_id, "prior_on_current.nii.gz")][:nch]):
@@ -116,7 +128,7 @@ def main():
         lists[t], lists[t + "_pvpv"] = M[M.type == t], M[(M.type == t) & M.pvpv]
     for name, m in lists.items():
         open(os.path.join(rel, "lists", name + ".txt"), "w").write("".join(i + "\n" for i in sorted(m.case_id)))
-    print("extra test release: " + ", ".join("%s %d" % (n, len(m)) for n, m in lists.items()))
+    print("extra %s release: " % a.split + ", ".join("%s %d" % (n, len(m)) for n, m in lists.items()))
     print("tumours in the appears pairs: new %d, unsure %d, already there %d (expected 0); patients %d" % (
         int((T["class"] == 1).sum()), int((T["class"] == 3).sum()), int((T["class"] == 2).sum()), M.patient.nunique()))
 

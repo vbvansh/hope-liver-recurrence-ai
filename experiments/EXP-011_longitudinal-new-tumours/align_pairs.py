@@ -201,6 +201,7 @@ def main():
     ap.add_argument("--sets", nargs="+", default=["main", "other_phase", "prior_not_outlined", "prior_fragments_only"])
     ap.add_argument("--store", nargs="+", default=["main"], help="sets whose warped files are kept (D7)")
     ap.add_argument("--splits", nargs="+", default=["train", "val", "test"], help="only pairs of these splits")
+    ap.add_argument("--pvpv-only", action="store_true", help="only pairs with both scans portal-venous (EXP-012)")
     ap.add_argument("--task", type=int, default=1)
     ap.add_argument("--per-task", type=int, default=10)
     ap.add_argument("--only", nargs="*", help="these pair ids only (tests)")
@@ -210,6 +211,8 @@ def main():
     out = a.out or os.path.join(a.project, "outputs", "experiments", "EXP-011a", "aligned")
     pairs = pd.read_csv(a.pairs or os.path.join(a.project, "outputs", "experiments", "EXP-011a", "pairs", "pairs.csv"))
     pairs = pairs[pairs.set.isin(a.sets) & pairs.version.isin(a.versions) & pairs.split.isin(a.splits)].reset_index(drop=True)
+    if a.pvpv_only:
+        pairs = pairs[(pairs.prior_phase == "portal_venous") & (pairs.current_phase == "portal_venous")].reset_index(drop=True)
     todo = pairs[pairs.pair_id.isin(a.only)] if a.only else pairs.iloc[(a.task - 1) * a.per_task: a.task * a.per_task]
     os.makedirs(os.path.join(out, "qc"), exist_ok=True)
     qc_path = os.path.join(out, "qc", ("task_%04d.csv" % a.task) if not a.only else "only_%d.csv" % os.getpid())

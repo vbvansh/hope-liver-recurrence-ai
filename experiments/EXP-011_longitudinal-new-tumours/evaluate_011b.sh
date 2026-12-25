@@ -14,6 +14,10 @@
 #      readable tables. The probability files are deleted at the end (KEEP_NPZ=1 keeps them).
 # Output: outputs/experiments/EXP-011b/eval/ ; small tables (counts only) in the card's results/EXP-011b_*.
 # Usage (from the repo folder):  qsub [-hold_jid ...] experiments/EXP-011_longitudinal-new-tumours/evaluate_011b.sh
+# Another pair of models (EXP-012, 25 Dec 2026: B vs B trained with clean scans added): RUN_A / RUN_B + ID_A / ID_B,
+#   LET_A / LET_B (names in the tables), PREFIX (names of the card's tables), CAND_A (finished candidates of RUN_A from
+#   an earlier evaluation, so its probability files are not needed), and VREL + VCAND=pred_extraval: a second pass mark
+#   chosen on validation pairs that include clean scans, shown as an extra strict table (view strict2).
 # Environment for tests: ROOT, BASE, REL, XREL, OUTDIR, RUN_A / RUN_B, ID_A / ID_B, TR, BOOT, CARD.
 #$ -S /bin/bash
 #$ -N hope_eval011b
@@ -32,8 +36,10 @@ REL="${REL:-$HOPE_ROOT/outputs/experiments/EXP-011b/pair_release}"
 XREL="${XREL:-$HOPE_ROOT/outputs/experiments/EXP-011b/extra_release}"
 W="${OUTDIR:-$ROOT/outputs/experiments/EXP-011b/eval}"; CARD="${CARD-$HERE/results}"
 RUN_A="${RUN_A:-EXP-011b-A}"; RUN_B="${RUN_B:-EXP-011b-B}"; ID_A="${ID_A:-511}"; ID_B="${ID_B:-512}"
+LET_A="${LET_A:-A}"; LET_B="${LET_B:-B}"; PREFIX="${PREFIX:-EXP-011b}"; CAND_A="${CAND_A:-}"; VREL="${VREL:-}"
+TITLE="${TITLE:-EXP-011b: model A (later scan only) vs model B (later scan + aligned earlier scan)}"
 PY=("$HOPE_PYTHON" -I -u)
-echo "Job $JOB_ID started $(date): EXP-011b evaluation, $RUN_A vs $RUN_B"
+echo "Job $JOB_ID started $(date): $PREFIX evaluation, $RUN_A vs $RUN_B"
 fold() { ls -d "$ROOT/checkpoints/$1/nnUNet_results/Dataset$2_"*"/${TR}__${PL}__3d_fullres/fold_0" 2>/dev/null | head -1; }
 EXTRA=1
 for r in "$RUN_A:$ID_A" "$RUN_B:$ID_B"; do
@@ -41,6 +47,8 @@ for r in "$RUN_A:$ID_A" "$RUN_B:$ID_B"; do
     [ -f "$F/TRAIN_DONE" ] && [ -f "$ROOT/outputs/experiments/$run/pred_test/PREDICT_DONE" ] \
         || { echo "STOP: training or test prediction of $run has not finished"; exit 1; }
     [ -f "$ROOT/outputs/experiments/$run/pred_extra/PREDICT_DONE" ] || EXTRA=0
+    [ -z "$VREL" ] || [ -f "$ROOT/outputs/experiments/$run/pred_extraval/PREDICT_DONE" ] \
+        || { echo "STOP: predictions of $run on the clean validation pairs are missing"; exit 1; }
 done
 [ "$EXTRA" = 1 ] && echo "extra test types: yes" || echo "extra test types: predictions missing, main set only"
 mkdir -p "$W/lists"
@@ -61,7 +69,7 @@ import json,sys; v=json.load(open(sys.argv[1]))[sys.argv[2]]; print(repr(0.5 if 
 one_view() {   # <view> <run> <new-tumour mark> <pair mark> <all-tumours mark> <candidates>
     local view=$1 run=$2 T=$3 P=$4 TA=$5 C=$6 L="$REL/lists" X="$XREL/lists" s
     local D="$W/$view/outputs/experiments/$run" pos=1 bg="" t=$T kind=new; mkdir -p "$D"
-    [ "$view" = strict ] && bg=2; [ "$view" = all ] && { pos=1,2; t=$TA; kind=all; }
+    case "$view" in strict*) bg=2;; esac; [ "$view" = all ] && { pos=1,2; t=$TA; kind=all; }
     "$HOPE_PYTHON" -I -c "
 import json,sys; json.dump({'lesion_threshold': float(sys.argv[1]), 'patient_threshold': float(sys.argv[2]),
     'rule': 'validation (val_passmark): lesion best F1, pair best specificity at >= 95 % sensitivity'}, open(sys.argv[3],'w'), indent=1)" "$t" "$P" "$D/pass_marks.json"
@@ -71,14 +79,21 @@ import json,sys; json.dump({'lesion_threshold': float(sys.argv[1]), 'patient_thr
     for s in testv1 testv2; do
         score $view "$run" $s "$REL" "$W/lists/$s.txt" "$C/${kind}_test" $pos "$bg" "$t" "$P" || return 1
     done
-    if [ "$view" = strict ] && [ "$EXTRA" = 1 ]; then
+    if [ -n "$bg" ] && [ "$EXTRA" = 1 ]; then
         for s in appears gone clean appears_pvpv gone_pvpv clean_pvpv extrapair:all_pairlevel; do
-            score strict "$run" "${s%%:*}" "$XREL" "$X/${s##*:}.txt" "$C/new_extra" 1 2 "$t" "$P" || return 1
+            score $view "$run" "${s%%:*}" "$XREL" "$X/${s##*:}.txt" "$C/new_extra" 1 2 "$t" "$P" || return 1
         done
     fi
 }
-one_model() {   # <run> <dataset id>
+one_model() {   # <run> <dataset id> [folder with this run's finished candidates]
     local run=$1 F O C s c view; F=$(fold "$1" "$2"); O="$ROOT/outputs/experiments/$run"; C="$W/candidates/$run"
+    if [ -n "$3" ] && [ ! -d "$C" ]; then
+        for s in new_val new_test all_val all_test $([ "$EXTRA" = 1 ] && echo new_extra); do
+            [ -s "$3/$s/scores.csv" ] && [ -s "$3/$s/patient_scores.csv" ] || { echo "STOP: finished candidates $s of $run missing"; return 1; }
+        done
+        mkdir -p "$W/candidates" && cp -r "$3" "$C.part" && mv "$C.part" "$C" || return 1
+        echo "$run: finished candidates reused"
+    fi
     for s in val test extra; do
         [ "$s" = extra ] && [ "$EXTRA" = 0 ] && continue
         local npz="$O/pred_$s" rel="$REL"; [ "$s" = val ] && npz="$F/validation"; [ "$s" = extra ] && rel="$XREL"
@@ -98,13 +113,25 @@ one_model() {   # <run> <dataset id>
     [ -n "$T" ] && [ -n "$P" ] && [ -n "$TA" ] || { echo "PASS MARK CHOICE FAILED ($run)"; return 1; }
     echo "$run pass marks (validation): new tumour $T, pair $P, all tumours $TA"
     local pids="" v ok=0
+    if [ -n "$VREL" ]; then   # second pass marks: validation pairs incl. those with a clean scan
+        local T2 P2
+        "${PY[@]}" evaluation/candidates_from_nnunet.py --npz-dir "$O/pred_extraval" --release "$VREL" --out "$C/new_extraval" \
+            --classes 1 --patient-classes 1 > /dev/null || { echo "CANDIDATES FAILED ($run new extraval)"; return 1; }
+        "${PY[@]}" "$HERE/merge_candidates.py" --sets "$C/new_val" "$C/new_extraval" --out "$C/new_valall" || return 1
+        score ../choose/strict2 "$run" pm "$VREL" "$VREL/lists/val_passmark.txt" "$C/new_valall" 1 2 0.5 0.5 || return 1
+        score ../choose/pair2 "$run" pm "$VREL" "$VREL/lists/val_passmark_pairlevel.txt" "$C/new_valall" 1 2 0.5 0.5 || return 1
+        T2=$(pick "$W/../choose/strict2/$J" best_f1_threshold); P2=$(pick "$W/../choose/pair2/$J" patient_threshold_for_min_sensitivity)
+        [ -n "$T2" ] && [ -n "$P2" ] || { echo "SECOND PASS MARK CHOICE FAILED ($run)"; return 1; }
+        echo "$run second pass marks (validation incl. clean scans): new tumour $T2, pair $P2"
+        one_view strict2 "$run" "$T2" "$P2" "$TA" "$C" & pids="$pids $!"
+    fi
     for v in strict lenient all; do one_view "$v" "$run" "$T" "$P" "$TA" "$C" & pids="$pids $!"; done   # side by side
     for v in $pids; do wait "$v" || ok=1; done
     return $ok
 }
 W0="$W"; W="$W/views"; mkdir -p "$W"; cp -r "$W0/lists" "$W/"
-one_model "$RUN_A" "$ID_A" & pa=$!
-one_model "$RUN_B" "$ID_B" & pb=$!
+one_model "$RUN_A" "$ID_A" "$CAND_A" & pa=$!
+one_model "$RUN_B" "$ID_B" "" & pb=$!
 wait $pa || exit 1; wait $pb || exit 1
 echo "scoring done $(date)"
 SPL=(val test testpair); for s in testv1 testv2; do [ -s "$W/lists/$s.txt" ] && SPL+=($s); done
@@ -118,17 +145,18 @@ if [ "$EXTRA" = 1 ]; then
         --groups "$XREL/lists/groups.csv" --bootstrap "$BOOT" --out "$W0/compare/extra" > /dev/null || { echo "COMPARE FAILED (extra)"; exit 1; }
 fi
 "${PY[@]}" "$HERE/summarise_011b.py" --views "$W" --runs "$RUN_A" "$RUN_B" --groups "$REL/lists/groups.csv" "$XREL/lists/groups.csv" \
-    --out "$W0/summary" --bootstrap "$BOOT" || { echo "SUMMARY FAILED"; exit 1; }
+    --title "$TITLE" --letters "$LET_A" "$LET_B" --out "$W0/summary" --bootstrap "$BOOT" || { echo "SUMMARY FAILED"; exit 1; }
 if [ -n "$CARD" ]; then
     mkdir -p "$CARD"
-    cp "$W0/summary/summary.md" "$CARD/EXP-011b_summary.md"; cp "$W0/summary/results.csv" "$CARD/EXP-011b_results.csv"
-    for c in "$W0"/compare/*/; do n=$(basename "$c"); cp "$c/summary.md" "$CARD/EXP-011b_compare_$n.md"; done
+    cp "$W0/summary/summary.md" "$CARD/${PREFIX}_summary.md"; cp "$W0/summary/results.csv" "$CARD/${PREFIX}_results.csv"
+    for c in "$W0"/compare/*/; do n=$(basename "$c"); cp "$c/summary.md" "$CARD/${PREFIX}_compare_$n.md"; done
 fi
 if [ "${KEEP_NPZ:-0}" != 1 ]; then
     for r in "$RUN_A:$ID_A" "$RUN_B:$ID_B"; do
         run=${r%%:*}; F=$(fold "$run" "${r##*:}")
         rm -f "${F:?}"/validation/*.npz "$ROOT/outputs/experiments/${run:?}"/pred_test/*.npz
         [ "$EXTRA" = 1 ] && rm -f "$ROOT/outputs/experiments/${run:?}"/pred_extra/*.npz
+        [ -n "$VREL" ] && rm -f "$ROOT/outputs/experiments/${run:?}"/pred_extraval/*.npz
     done
     echo "probability files removed (candidates and scores kept)"
 fi

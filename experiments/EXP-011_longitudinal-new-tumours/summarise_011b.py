@@ -27,6 +27,7 @@ NAMES = {"val": "validation, all pairs", "test": "TEST, main set", "testv1": "te
          "gone_pvpv": "gone, both portal-venous", "clean_pvpv": "clean, both portal-venous",
          "extrapair": "extra test: all three types, pair level"}
 VIEWS = {"strict": "Strict view (headline): targets = new tumours; a detection on an already-there tumour is a false alarm",
+         "strict2": "Strict view, second pass mark (chosen on validation pairs that include clean scans)",
          "lenient": "Lenient view: targets = new tumours; detections on already-there tumours do not count",
          "all": "All tumours: new and already-there tumours are both targets (how good the detector is overall)"}
 
@@ -70,11 +71,12 @@ def boot(a, b, groups, n, seed=0):
     for i, k in enumerate(groups):
         g.setdefault(k, []).append(i)
     idx = [np.array(v) for v in g.values()]
+    a, b = (np.column_stack([x, x[:, 4] > 0]) for x in (a, b))   # + "pair has a false alarm"
     A = np.array([a[i].sum(0) for i in idx]); B = np.array([b[i].sum(0) for i in idx]); N = np.array([len(i) for i in idx], float)
     pick = np.random.default_rng(seed).integers(0, len(idx), (n, len(idx)))
     sa, sb, sn = A[pick].sum(1), B[pick].sum(1), N[pick].sum(1)
     with np.errstate(invalid="ignore", divide="ignore"):
-        return {"found": (sb[:, 1] - sa[:, 1]) / sa[:, 0], "small": (sb[:, 3] - sa[:, 3]) / sa[:, 2], "fp": (sb[:, 4] - sa[:, 4]) / sn}
+        return {"found": (sb[:, 1] - sa[:, 1]) / sa[:, 0], "small": (sb[:, 3] - sa[:, 3]) / sa[:, 2], "fp": (sb[:, 4] - sa[:, 4]) / sn, "any": (sb[:, 5] - sa[:, 5]) / sn}
 
 
 def ci(d):
@@ -89,6 +91,8 @@ def main():
     ap.add_argument("--views", required=True)
     ap.add_argument("--runs", nargs=2, required=True, help="model A, model B")
     ap.add_argument("--groups", nargs="+", required=True)
+    ap.add_argument("--title", default="EXP-011b: model A (later scan only) vs model B (later scan + aligned earlier scan)")
+    ap.add_argument("--letters", nargs=2, default=["A", "B"], help="names of the two models in the tables")
     ap.add_argument("--out", required=True)
     ap.add_argument("--bootstrap", type=int, default=2000)
     a = ap.parse_args()
@@ -96,9 +100,9 @@ def main():
     for f in a.groups:
         if os.path.exists(f):
             grp.update({r["case_id"]: r["group"] for r in csv.DictReader(open(f))})
-    out, L = [], ["# EXP-011b: model A (later scan only) vs model B (later scan + aligned earlier scan)", "",
+    out, L = [], ["# " + a.title, "",
                   "All numbers from evaluation/scorer.py at each model's own pass marks, chosen on validation only. Intervals: "
-                  "95 %%, bootstrap over patients (%d resamples). Difference = B - A." % a.bootstrap, ""]
+                  "95 %%, bootstrap over patients (%d resamples). Difference = %s - %s." % (a.bootstrap, a.letters[1], a.letters[0]), ""]
     fps = {}
     for view, title in VIEWS.items():
         base = [os.path.join(a.views, view, "outputs", "experiments", r) for r in a.runs]
@@ -117,7 +121,7 @@ def main():
                 continue
             if x[0][0] != x[1][0]:
                 sys.exit("STOP: the two models were not scored on the same pairs (%s)" % split)
-            for run, letter, (cases, v, m, marks) in zip(a.runs, "AB", x):
+            for run, letter, (cases, v, m, marks) in zip(a.runs, a.letters, x):
                 n, f, ns, fs, fp = v.sum(0)
                 fps[(view, split, letter)] = fp
                 g = lambda k: float(m[k]) if m[k] != "" else float("nan")  # noqa: E731
@@ -132,7 +136,7 @@ def main():
                 t = lambda z: "—" if z != z else "%.3f" % z  # noqa: E731
                 pl = split.endswith("pair")
                 L.append("| %s | %d | %d (%d) | %s | %s | %s | %.2f | %d (%.0f %%) | %s / %s | %s | %s | %s |" % (
-                    name if letter == "A" else "", len(cases), n, ns, letter, "%d (%.0f %%)" % (f, 100 * f / n) if n else "—",
+                    name if letter == a.letters[0] else "", len(cases), n, ns, letter, "%d (%.0f %%)" % (f, 100 * f / n) if n else "—",
                     "%d (%d)" % (n - f, ns - fs) if n else "—", fp / len(cases), r["pairs_with_false_alarm"],
                     100 * r["pairs_with_false_alarm"] / len(cases), t(r["froc_mean_lt20"]), t(r["froc_mean_all"]), t(r["ap_all"]),
                     t(r["pair_auroc"]) if pl else "", ("%s / %s" % (t(r["pair_sensitivity"]), t(r["pair_specificity"]))) if pl else ""))
@@ -140,19 +144,21 @@ def main():
             d = boot(va, vb, [grp.get(c, c) for c in x[0][0]], a.bootstrap)
             if d:
                 n = va[:, 0].sum(); ns = va[:, 2].sum()
-                D.append("| %s | %s | %s | %+.3f (%s) |" % (
+                fa = [(v[:, 4] > 0).mean() for v in (va, vb)]
+                D.append("| %s | %s | %s | %+.3f (%s) | %+.3f (%s) |" % (
                     name, "%+.3f (%s)" % ((vb[:, 1].sum() - va[:, 1].sum()) / n, ci(d["found"])) if n else "—",
                     "%+.3f (%s)" % ((vb[:, 3].sum() - va[:, 3].sum()) / ns, ci(d["small"])) if ns else "—",
-                    (vb[:, 4].sum() - va[:, 4].sum()) / len(va), ci(d["fp"])))
+                    (vb[:, 4].sum() - va[:, 4].sum()) / len(va), ci(d["fp"]), fa[1] - fa[0], ci(d["any"])))
         if D:
-            L += ["", "Difference B - A (95 % interval):", "", "| Test set | Share found | Share found, < 20 mm | False alarms per pair |",
-                  "|---|---|---|---|"] + D
+            L += ["", "Difference %s - %s (95 %% interval):" % (a.letters[1], a.letters[0]), "",
+                  "| Test set | Share found | Share found, < 20 mm | False alarms per pair | Share of pairs with a false alarm |",
+                  "|---|---|---|---|---|"] + D
         L.append("")
-    old = [(s, l, fps[("strict", s, l)] - fps[("lenient", s, l)]) for s in ("val", "test") for l in "AB"
+    old = [(s, l, fps[("strict", s, l)] - fps[("lenient", s, l)]) for s in ("val", "test") for l in a.letters
            if ("strict", s, l) in fps and ("lenient", s, l) in fps]
     if old:
         L += ["## False alarms that sit on already-there tumours (strict minus lenient)", "",
-              "| Set | Model A | Model B |", "|---|---|---|"]
+              "| Set | Model %s | Model %s |" % tuple(a.letters), "|---|---|---|"]
         for s in ("val", "test"):
             L.append("| %s | %d | %d |" % ((NAMES[s],) + tuple(int(v) for ss, l, v in old if ss == s)))
     os.makedirs(a.out, exist_ok=True)
