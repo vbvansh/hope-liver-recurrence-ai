@@ -4,8 +4,8 @@
 |---|---|
 | ID | EXP-011 (runs EXP-011a = data, EXP-011b = models) |
 | Owner | data-lead |
-| Status | running (011a steps 1–4 done 2026-12-14 / 15; step 5 = the data lead's label check) <!-- planned / running / done / failed / abandoned --> |
-| Started / finished | 2026-12-14 / – |
+| Status | 011a done (labels frozen 2026-12-16); 011b round 1 done 2026-12-24 <!-- planned / running / done / failed / abandoned --> |
+| Started / finished | 2026-12-14 / 2026-12-24 |
 | Parent experiment | EXP-007 (tuned nnU-Net ResEnc M, the detector EXP-011b reuses) |
 | Data | CancerVerse v1 (HCC, 522 patients) + v2 (all other liver-outline patients, 2,684, added batch by batch); standardised scans, 1 × 1 × 1 mm |
 | Phases used | one contrast phase per visit (CancerVerse); main set portal-venous on both dates |
@@ -124,11 +124,12 @@ The HCC main set alone is small (33 test pairs): EXP-011b needs the v2 pairs (�
 
 ## 8. Next step
 
-To decide by the data lead. Suggested: train B again with the clean scans added (the training pairs of the types appears / gone / clean), everything else unchanged, to reduce false alarms on clean follow-ups and to find more tumours that appear.
+**EXP-012** (data lead, 2026-12-25): train B again with the clean scans added (the training pairs of the types appears / gone / clean), everything else unchanged, to reduce false alarms on clean follow-ups and to find more tumours that appear.
 
 ## 9. Files
 
 - `make_pairs.py`: step 1 (pair list)
+- `pair_pictures.py`, `pair_pictures.sh`: result pictures, both models side by side (every new tumour, every false alarm; pictures stay on the cluster, `outputs/experiments/EXP-011b/pictures/`)
 - `results/EXP-011a_pairs_summary.md`: counts per set and split
 - Big files stay on the cluster: `outputs/experiments/EXP-011a/` (pairs.csv with ids, later the aligned pairs)
 
