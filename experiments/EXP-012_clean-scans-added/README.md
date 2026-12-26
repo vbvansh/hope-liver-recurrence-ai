@@ -4,8 +4,8 @@
 |---|---|
 | ID | EXP-012 |
 | Owner | data-lead |
-| Status | planned (code tested 2026-12-25) <!-- planned / running / done / failed / abandoned --> |
-| Started / finished | 2026-12-25 / – |
+| Status | done <!-- planned / running / done / failed / abandoned --> |
+| Started / finished | 2026-12-25 / 2026-12-26 |
 | Parent experiment | EXP-011 (model B of EXP-011b) |
 | Data | CancerVerse v1 + v2 batches 1–3 (the pair list of EXP-011, unchanged), standardised scans, 1 × 1 × 1 mm |
 | Phases used | portal-venous on both dates |
@@ -71,15 +71,33 @@ Decision rule (accepted by the data lead 2026-12-25). It is a **success** when b
 
 ## 6. Results
 
-–
+Data as built: 1,177 training pairs = 733 of model B + 444 with a clean scan (appears 163, gone 96, clean 185; 20 left out for a doubtful alignment, 2 not aligned). Test pairs opened a second time (2026-12-26), once. Model B's pass marks and numbers came out exactly as in EXP-011b. Full tables: `results/EXP-012_summary.md`, `EXP-012_compare_*.md`.
+
+| Decision rule | Model B | B + clean scans | Difference (95 % interval) | Holds? |
+|---|---|---|---|---|
+| 1. "Any new tumour?", AUROC per pair, 234 extra pairs | 0.748 | 0.759 | +0.012 (−0.021 to +0.044) | **no** |
+| 2. Strict FROC mean, 222 main pairs, falls by ≤ 0.05 | 0.654 | 0.617 | −0.037 (−0.055 to −0.012) | yes, but clearly lower |
+
+**Not a success.** Do the false alarms fall?
+
+| Test pairs | Same pass-mark rule: B → new | Second pass mark (validation incl. clean scans): B → new |
+|---|---|---|
+| Clean → clean: pairs with a false alarm | 52 → 53 % (+0.9 points, −7 to +8) | 48 → 36 % (−11.5, −20 to −4) |
+| Clean → clean: false alarms per pair | 1.02 → 1.05 | 0.87 → 0.66 |
+| Tumour gone: pairs with a false alarm | 65 → 71 % | 62 → 54 % |
+| Tumour appears: new tumours found | 55 → 57 % | 53 → 51 % |
+| Main pairs: new tumours found | 73 → 75 % | 69 → 61 % (−7.9, −11 to −4) |
+| Main pairs: false alarms per pair | 0.80 → 1.20 | 0.64 → 0.72 |
+
+Marks on already-there tumours in the main test pairs (first pass mark): 62 → 119. All tumours as targets: 87 → 88 % found.
 
 ## 7. What we learned
 
-–
+(1) Showing model B clean livers does not make it better at telling clean from not clean: the AUROC, which needs no pass mark, hardly moves. With a stricter pass mark the new model is quieter on clean livers, but it then misses more new tumours: a different balance, not a better model. (2) It got weaker at B's strength, telling new from old. Likely reason, not tested: the number of training steps is fixed, so each pair with old and new tumours is seen less often. (3) What the alarms on clean later scans are (validation pairs only, 22 clean and 15 gone, second pass mark; model B 106 alarms, new model 91): tiny, median 6–8 mm; 37 % of model B's and 29 % of the new model's are dark at the same place in the earlier scan too, most others are dark only in the later scan. CancerVerse outlines may be incomplete below 10 mm (authors, 22 Dec 2026), so some may be real tumours without an outline: to be checked by eye on validation pictures. (4) One training per model.
 
 ## 8. Next step
 
-–
+Model B of EXP-011b stays the reference for follow-ups. Before another training: the data lead looks at the false alarms on clean livers (validation pictures `val_clean_livers`), because unlabelled small tumours would change how this problem is measured. EXP-013 tries another way to judge small spots.
 
 ## 9. Files
 
