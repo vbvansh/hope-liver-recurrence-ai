@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-013 |
 | Owner | data-lead |
-| Status | planned (code tested 2026-12-25) <!-- planned / running / done / failed / abandoned --> |
+| Status | running (first submission of 2026-12-25 stopped: 11 of 60 finder tasks crashed on a shared list file, so the trainings refused to start; fixed 2026-12-26; no result had been seen) <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-25 / – |
 | Parent experiment | EXP-007 (paper A partner), EXP-011 / EXP-012 (paper B partner) |
 | Data | Paper A: release v1.1, 673 training + validation patients. Paper B: CancerVerse follow-up pairs of EXP-011b + the clean pairs of EXP-012 |
@@ -38,9 +38,7 @@ qsub -t 1-20 experiments/EXP-013_own-liver-comparison/make_spots.sh A
 qsub -t 1-40 -hold_jid hope_prep012 experiments/EXP-013_own-liver-comparison/make_spots.sh B
 qsub -N hope_e13_smoke -hold_jid hope_e13_spots experiments/EXP-013_own-liver-comparison/judge.sh smoke
 qsub -t 1-12 -hold_jid hope_e13_smoke experiments/EXP-013_own-liver-comparison/judge.sh
-for v in A_007b A_007a B_011b; do qsub -hold_jid hope_e13_judge experiments/EXP-013_own-liver-comparison/evaluate.sh $v; done
-qsub -hold_jid hope_e13_judge,hope_eval012 experiments/EXP-013_own-liver-comparison/judge_marks.sh
-qsub -hold_jid hope_e13_marks experiments/EXP-013_own-liver-comparison/evaluate.sh B_012
+for v in A_007b A_007a B_011b B_clean B_012; do qsub -hold_jid hope_e13_judge experiments/EXP-013_own-liver-comparison/evaluate.sh $v; done
 ```
 
 ## 5. Evaluation (written 2026-12-25, before any training)
@@ -67,7 +65,7 @@ Decision rule, for each paper separately (A: view A_007b; B: view B_011b):
 | more found, but not at equal false alarms | the judge is too weak | improve the judge once (more data, joint training of A and B) or stop |
 | 1 no | direction closed | write it down |
 
-Always reported: how many of nnU-Net's never-marked small tumours are found at the same number of false alarms; the reference baseline with 4 phases (view A_007a); the view with EXP-012 and the clean validation pairs (B_012). Known limits: dark spots only; the finder settings and the ball size were chosen on development cases; the common score's regression is cross-fitted on the development data.
+Always reported: how many of nnU-Net's never-marked small tumours are found at the same number of false alarms; the reference baseline with 4 phases (view A_007a); the views with the 60 clean validation pairs, partner model B (B_clean) and partner EXP-012 (B_012). Known limits: dark spots only; the finder settings and the ball size were chosen on development cases; the common score's regression is cross-fitted on the development data.
 
 ## 6. Results
 
@@ -83,7 +81,7 @@ Always reported: how many of nnU-Net's never-marked small tumours are found at t
 
 ## 9. Files
 
-- `spots.py` finder; `make_spots.py/.sh` data; `judge.py/.sh` network, training, scoring; `judge_marks.sh` marks of EXP-012; `join.py` common score; `evaluate.sh`, `summarise_013.py`
+- `spots.py` finder; `make_spots.py/.sh` data; `judge.py/.sh` network, training, scoring; `join.py` common score; `evaluate.sh`, `summarise_013.py`
 - Big files stay on the cluster: `work/exp013/` (temporary), `checkpoints/EXP-013/`, `outputs/experiments/EXP-013/`
 
 ---

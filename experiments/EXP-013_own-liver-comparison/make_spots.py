@@ -113,10 +113,11 @@ def main():
         sys.exit("STOP: a case is listed twice")
     if a.limit:
         cases = cases[:: max(1, len(cases) // a.limit)][: a.limit]
-    if not a.limit:      # the full list, so that training can stop when a case is missing (every task writes the same file)
-        part = os.path.join(out, "expected.txt.part%d" % os.getpid())
-        open(part, "w").write("".join(c[0] + "\n" for c in cases))
-        os.replace(part, os.path.join(out, "expected.txt"))
+    if not a.limit and a.task == 1:
+        # the full list, so that training can stop when a case is missing. Written by task 1 only: on 25 Dec 2026 all
+        # tasks wrote it in the same second and 11 of 60 crashed (renames of one file from several nodes race on NFS)
+        with open(os.path.join(out, "expected.txt"), "w") as fh:
+            fh.write("".join(c[0] + "\n" for c in cases))
     todo = cases[a.task - 1:: a.tasks]
     n_ref = n_on = done = skipped = 0
     rows = []

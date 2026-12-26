@@ -3,12 +3,12 @@
 # Views: A_007b  paper A, 673 patients (cross-validation), partner EXP-007b (nnU-Net, the same portal-venous scan): MAIN
 #        A_007a  paper A, partner EXP-007a (nnU-Net with 4 phases, the reference baseline)
 #        B_011b  paper B, 138 validation pairs, partner model B of EXP-011b (strict view, targets = new tumours): MAIN
-#        B_012   paper B, those pairs + the clean validation pairs, partner EXP-012 (after its evaluation and
-#                judge_marks.sh)
+#        B_clean paper B, those pairs + the 60 clean validation pairs of EXP-012, partner model B
+#        B_012   the same 198 pairs, partner EXP-012 (model B trained with clean scans)
 # Per method the lesion pass mark = best F1 on the scored set (as EXP-007's cross-validation; FROC does not use it).
 # No test data. Output: outputs/experiments/EXP-013/<view>/ ; small tables in the card's results/. CPU, ~1 h per view.
 # Submit from the repo folder:
-#   for v in A_007b A_007a B_011b; do qsub -hold_jid hope_e13_judge experiments/EXP-013_own-liver-comparison/evaluate.sh $v; done
+#   for v in A_007b A_007a B_011b B_clean B_012; do qsub -hold_jid hope_e13_judge experiments/EXP-013_own-liver-comparison/evaluate.sh $v; done
 # Environment for tests: SPOTS, MODELS, OUTROOT, CASES, BOOT, CARD.
 #$ -S /bin/bash
 #$ -N hope_e13_eval
@@ -21,13 +21,14 @@
 source data_pipeline/jobs/project_env.sh
 export OMP_NUM_THREADS=1
 HERE=experiments/EXP-013_own-liver-comparison; PY=("$HOPE_PYTHON" -I -u); E="$HOPE_ROOT/outputs/experiments"
-VIEW="${1:?usage: evaluate.sh <A_007b|A_007a|B_011b|B_012>}"; BOOT="${BOOT:-2000}"; CARD="${CARD-$HERE/results}"
+VIEW="${1:?usage: evaluate.sh <A_007b|A_007a|B_011b|B_clean|B_012>}"; BOOT="${BOOT:-2000}"; CARD="${CARD-$HERE/results}"
 W="${OUTROOT:-$E/EXP-013}/$VIEW"; R="$W/outputs/experiments"; SCORE=(--positive 1); GROUPS_ARG=(); JOIN_ARG=()
 case "$VIEW" in
     A_007b|A_007a) DATA=A; P="EXP-${VIEW#A_}"; PD="$E/$P/candidates_cv"; REL="$HOPE_ROOT/processed/v1"; C="$E/$P/cv_cases.txt"; PM="$C";;
     B_011b) DATA=B; P=EXP-011b-B; PD="$E/EXP-011b/eval/views/candidates/EXP-011b-B/new_val"; REL="$E/EXP-011b/pair_release"
         C="$REL/lists/val.txt"; PM="$REL/lists/val_passmark.txt";;
-    B_012) DATA=B; P=EXP-012; PD="$E/EXP-012/eval/views/candidates/EXP-012/new_valall"; REL="$E/EXP-012/val_all"; C="$W/all_val.txt"
+    B_clean|B_012) DATA=B; P=EXP-012; M=EXP-012; [ "$VIEW" = B_clean ] && { P=EXP-011b-B-all; M=EXP-011b-B; }
+        PD="$E/EXP-012/eval/views/candidates/$M/new_valall"; REL="$E/EXP-012/val_all"; C="$W/all_val.txt"
         PM="$REL/lists/val_passmark.txt"; mkdir -p "$W"; tail -n +2 "$REL/manifest.csv" | cut -d, -f1 | sort > "$C";;
     *) echo "unknown view $VIEW"; exit 1;;
 esac
