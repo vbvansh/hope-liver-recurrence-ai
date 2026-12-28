@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-014 (part A = measurement, part B = training, only if part A's rules are met) |
 | Owner | data-lead |
-| Status | running: part A (code tested 2026-12-28) <!-- planned / running / done / failed / abandoned --> |
+| Status | part A done (rule 1 met, rule 2 not met); part B not started, needs a new decision <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-28 / – |
 | Parent experiment | EXP-011 (model B, pairs, alignments, labels), EXP-012 (its open question) |
 | Data | CancerVerse v1 + v2 batches 1–3: consecutive scans t1 → t2 with a stored, reliable alignment, validation and test patients: 797 pairs (240 / 557), 406 of them with model B's saved marks on t1 |
@@ -64,15 +64,22 @@ Known limits: an early place can be dark for another reason (vessel, cyst); Canc
 
 Days between the two scans: median about 100. **Rule 1: met** (test, lower end 24 %, needed 10 %). The first look of the morning (30 %, validation) had only the pairs with tumours on both dates; with the "tumour appears" pairs it is 25 %.
 
-**Blinded picture check:** 60 pictures ready (30 early places of 20 patients, 30 healthy places of 20 patients, equally dark: median −1.5 noise units in both groups); waiting for the reader.
+**Blinded picture check (2026-12-28, one reader: the data lead, not a radiologist; `results/EXP-014a_reading.md`):**
+
+| 60 places on earlier scans, equally dark | Called "looks like a tumour" | Something else | Nothing | Cannot tell |
+|---|---|---|---|---|
+| 30 where a tumour was outlined at the next scan | **10 (33 %)** | 14 | 5 | 1 |
+| 30 healthy places | **0 (0 %)** | 17 | 12 | 1 |
+
+Difference +33 points (95 % interval +14 to +53, over patients). **Rule 2: not met** (33 %, needed 50 %; the 20-point part is met). Darker limits do not raise the share (darker than −1.0 / −1.5 / −2.0 noise units: 40 / 33 / 33 %), so darkness alone cannot pick the true early tumours; shape does.
 
 ## 7. What we learned
 
-So far: about three in ten new small tumours leave a dark trace one scan earlier, but model B uses almost none of it (5 %). Whether the traces look like tumours is open (rule 2).
+(1) About three in ten new small tumours are already dark at that place one scan earlier (test 31 %, luck 5 %), about 100 days before. (2) About one in three of these places looks like a tumour to a blinded reader, no healthy place does: roughly one new small tumour in ten was recognisable one scan earlier (0.31 × 0.33; validation 0.25 × 0.33 = 8 %). (3) Model B marks about 5 % of the new tumours early. (4) Dark places are not good enough as training labels: two thirds would be wrong. Limits: one reader, 30 places, validation patients.
 
 ## 8. Next step
 
-–
+By the rule: report it, **no training on these labels**. The data lead wants part B; proposed way that respects the finding (to be decided, it is a changed design and must be written here before it starts): pick early places by shape, with EXP-013's judge network applied to the EARLIER scan, instead of by darkness; check it against the 60 answers; then a second blinded reading of about 40 newly picked places of TRAINING patients; train only if at least 50 % of them are called tumour and at least 20 points more than the healthy places.
 
 ## 9. Files
 

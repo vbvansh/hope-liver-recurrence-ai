@@ -98,9 +98,22 @@ At nnU-Net's own strict pass mark in paper A (0.17 false alarms per scan) nothin
 
 (1) A second, independent detector adds small tumours that nnU-Net overlooks (paper A: a third of the never-marked ones at one false alarm per scan), and it sorts model B's marks better (paper B). (2) **The own-liver comparison is not the reason**: the same network without the healthy pieces is just as good, so "the patient is their own control" cannot be claimed. Possible reason, not tested: the 64 mm wide cube around a spot already shows the patient's own liver. (3) In paper B the finder reaches too few of the never-marked tumours; the gain is ranking. (4) Limits: development data, one training per judge, finder settings and ball size chosen on development cases.
 
-## 8. Next step
+## 8. Next step: the test check (protocol fixed 2026-12-28, before any test file is made; the data lead's yes the same day)
 
-By the rule (1 yes, 2 no): keep finder + judge as a tool, in the simpler version without own liver. Before any claim: the test sets once, with everything fixed (paper A: 170 patients; paper B: 222 + 234 pairs), and a comparison with the teammate's detector for paper A. To decide by the data lead.
+Keep finder + judge in the simpler version **without own liver**. The test sets are opened once, with everything below fixed:
+
+| | Paper A | Paper B |
+|---|---|---|
+| Test patients | 170 (release v1.1) | 222 main pairs; also the 234 extra pairs (appears / gone / clean) |
+| nnU-Net partner | EXP-007b's test marks (five-model ensemble, portal-venous); second table: EXP-007a (4 phases) | model B's saved test marks |
+| Judge | the five A_noown judges, mean of their class probabilities | B_noown |
+| Common score | one regression fitted on all 673 development patients (nnU-Net's and the judge's held-out scores) | one regression fitted on the 138 main validation pairs |
+| Pass mark | best F1 of the joined method on the development data, unchanged on test | the same (validation pass-mark list) |
+| **Main measure** | FROC mean, tumours < 20 mm: joined − nnU-Net alone, 95 % interval over patients (2,000 resamples) | FROC mean, new tumours < 20 mm, strict view, main pairs: joined − model B, over patients |
+| **Confirmed when** | interval above 0 | interval above 0 |
+| Also shown | all tumours, small tumours found at 0.5 / 1 / 2 false alarms per scan, never-marked tumours found, AP | the same; extra pairs: pair AUROC, share of clean pairs with a false alarm |
+
+Known weak point, accepted: in paper A the test marks and scores are averages of five models, the regression was fitted on single-model scores. Whatever the result, it is reported; nothing is changed after it. The version with own liver is not run on the test.
 
 ## 9. Files
 
