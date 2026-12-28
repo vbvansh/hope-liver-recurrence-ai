@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-014 (part A = measurement, part B = training, only if part A's rules are met) |
 | Owner | data-lead |
-| Status | part A done (rule 1 met, rule 2 not met); part B not started, needs a new decision <!-- planned / running / done / failed / abandoned --> |
+| Status | part A done (rule 1 met, rule 2 not met); part B started with the changed plan (section 8), step 1 <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-28 / – |
 | Parent experiment | EXP-011 (model B, pairs, alignments, labels), EXP-012 (its open question) |
 | Data | CancerVerse v1 + v2 batches 1–3: consecutive scans t1 → t2 with a stored, reliable alignment, validation and test patients: 797 pairs (240 / 557), 406 of them with model B's saved marks on t1 |
@@ -81,7 +81,19 @@ Difference +33 points (95 % interval +14 to +53, over patients). **Rule 2: not m
 
 By the rule: report it, **no training on these labels**. The data lead wants part B; proposed way that respects the finding (to be decided, it is a changed design and must be written here before it starts): pick early places by shape, with EXP-013's judge network applied to the EARLIER scan, instead of by darkness; check it against the 60 answers; then a second blinded reading of about 40 newly picked places of TRAINING patients; train only if at least 50 % of them are called tumour and at least 20 points more than the healthy places.
 
-Correction (2026-12-28): the existing judge must not score the training patients. The earlier scan of 673 of its 1,177 training pairs (57 %) was also a later scan in its own training, where an early tumour without an outline counted as "nothing". So the judge is first trained again in five patient groups, each time without the patients it scores. Still open: the data lead's decision.
+Correction (2026-12-28): the existing judge must not score the training patients. The earlier scan of 673 of its 1,177 training pairs (57 %) was also a later scan in its own training, where an early tumour without an outline counted as "nothing". So the judge is first trained again in five patient groups, each time without the patients it scores. 
+
+**Decision (data lead, 2026-12-28): the changed plan, step by step (option A).** Steps and stop rules:
+
+| Step | What | Stop when |
+|---|---|---|
+| 1 | EXP-013's judges score the 60 places already read | rule below not met |
+| 2 | judges that have never seen the training patients (five patient groups) | – |
+| 3 | pick places of new tumours < 20 mm of TRAINING patients on the earlier scan, score above the limit of step 1 | fewer than about 100 places |
+| 4 | second blinded reading of about 40 pictures: half picked places, half healthy places with equally high scores | < 50 % of the early places called tumour, or < 20 points above the healthy places |
+| 5 | model B trained again with the picked places as new tumours | success: more new tumours found one scan early at the same number of false alarms, main strict FROC mean falls by no more than 0.05 |
+
+Rule of step 1, written before any of the 60 places was scored: main score = 1 − P(nothing) of paper B's judge (`B_noown`), highest of 7 positions around the place. Most places have no aligned scan before the earlier one (37 of 60 have), so every place is shown the same scan twice. **Met when the AUROC of the 10 places called "tumour" against the other 50 has the lower end of its 95 % interval (patients) above 0.5.** Second score, shown next to it: paper A's five judges, which look at one scan and have never seen a CancerVerse patient; if they meet the same rule and are not clearly worse (AUROC at most 0.05 lower), they do the picking and step 2 is not needed. Limit for picking: the lowest score at which at least 60 % of the early places above it were called tumour (at least 6 places). The 60 places decide only how to pick; the independent test is step 4.
 
 ## 9. Files
 
