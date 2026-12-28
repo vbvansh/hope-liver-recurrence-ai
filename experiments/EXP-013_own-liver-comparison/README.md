@@ -4,8 +4,8 @@
 |---|---|
 | ID | EXP-013 |
 | Owner | data-lead |
-| Status | running (first submission of 2026-12-25 stopped: 11 of 60 finder tasks crashed on a shared list file, so the trainings refused to start; fixed 2026-12-26; no result had been seen) <!-- planned / running / done / failed / abandoned --> |
-| Started / finished | 2026-12-25 / – |
+| Status | done: development data (tests not opened) <!-- planned / running / done / failed / abandoned --> |
+| Started / finished | 2026-12-25 / 2026-12-28 |
 | Parent experiment | EXP-007 (paper A partner), EXP-011 / EXP-012 (paper B partner) |
 | Data | Paper A: release v1.1, 673 training + validation patients. Paper B: CancerVerse follow-up pairs of EXP-011b + the clean pairs of EXP-012 |
 | Phases used | portal-venous |
@@ -69,18 +69,42 @@ Always reported: how many of nnU-Net's never-marked small tumours are found at t
 
 ## 6. Results
 
-–
+Development data only (A: 673 patients cross-validated; B: 138 validation pairs). nnU-Net alone reproduces its known values (A 0.6926, B 0.6115). Full pages: `results/EXP-013_<view>.md`.
+
+| FROC mean, targets < 20 mm | nnU-Net alone | + judge with own liver | + judge without own liver |
+|---|---|---|---|
+| Paper A, portal-venous nnU-Net (A_007b, main) | 0.693 | **0.752** | 0.757 |
+| Paper A, 4-phase reference baseline (A_007a) | 0.717 | 0.750 | 0.751 |
+| Paper B, model B (B_011b, main) | 0.612 | **0.693** | 0.693 |
+| Paper B with 60 clean pairs, model B (B_clean) | 0.523 | 0.575 | 0.569 |
+| Paper B with 60 clean pairs, EXP-012 (B_012) | 0.505 | 0.555 | 0.550 |
+
+| Question (rule of 25 Dec) | Paper A | Paper B |
+|---|---|---|
+| 1. Does it add to nnU-Net? | **yes**: +0.060 (+0.027 to +0.097); 4 phases +0.033 (+0.016 to +0.059) | **yes**: +0.082 (+0.051 to +0.101) |
+| 2. Is the own-liver comparison the reason? | **no**: −0.004 (−0.017 to +0.010) | **no**: +0.001 (−0.020 to +0.011) |
+| 3. Is it the new spots? | **yes**: +0.059 (+0.031 to +0.092) | yes, but small: +0.009 (+0.002 to +0.021); re-scoring model B's own marks alone gives +0.073 |
+
+| Small tumours found at the same number of false alarms | nnU-Net alone | + judge |
+|---|---|---|
+| Paper A, 263 tumours: 0.5 / 1 / 2 per scan | 189 / 193 / 198 | 197 / 213 / 219 |
+| ... of the 65 nnU-Net never marks | 0 / 0 / 0 | 15 / 21 / 25 |
+| Paper B, 360 new tumours: 0.5 / 1 / 2 per pair | 212 / 253 / 272 | 247 / 266 / 277 |
+| ... of the 76 model B never marks | 0 / 0 / 0 | 0 / 0 / 4 |
+
+At nnU-Net's own strict pass mark in paper A (0.17 false alarms per scan) nothing is gained (151 vs 151). Pictures: `outputs/experiments/EXP-013/pictures/` (paperA_never_marked: 21 now found, 44 still missed, 60 new false alarms; paperB_validation).
 
 ## 7. What we learned
 
-–
+(1) A second, independent detector adds small tumours that nnU-Net overlooks (paper A: a third of the never-marked ones at one false alarm per scan), and it sorts model B's marks better (paper B). (2) **The own-liver comparison is not the reason**: the same network without the healthy pieces is just as good, so "the patient is their own control" cannot be claimed. Possible reason, not tested: the 64 mm wide cube around a spot already shows the patient's own liver. (3) In paper B the finder reaches too few of the never-marked tumours; the gain is ranking. (4) Limits: development data, one training per judge, finder settings and ball size chosen on development cases.
 
 ## 8. Next step
 
-–
+By the rule (1 yes, 2 no): keep finder + judge as a tool, in the simpler version without own liver. Before any claim: the test sets once, with everything fixed (paper A: 170 patients; paper B: 222 + 234 pairs), and a comparison with the teammate's detector for paper A. To decide by the data lead.
 
 ## 9. Files
 
+- `new_finds.py` pictures of the never-marked tumours; `pretests/` the measurements of 25 Dec that led to this experiment
 - `spots.py` finder; `make_spots.py/.sh` data; `judge.py/.sh` network, training, scoring; `join.py` common score; `evaluate.sh`, `summarise_013.py`
 - Big files stay on the cluster: `work/exp013/` (temporary), `checkpoints/EXP-013/`, `outputs/experiments/EXP-013/`
 

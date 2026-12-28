@@ -1,0 +1,14 @@
+{
+ "full": {
+  "cases": 198,
+  "marks": 2165,
+  "new_spots": 7920,
+  "new_spots_on_a_missed_target": 52
+ },
+ "noown": {
+  "cases": 198,
+  "marks": 2165,
+  "new_spots": 7920,
+  "new_spots_on_a_missed_target": 53
+ }
+}

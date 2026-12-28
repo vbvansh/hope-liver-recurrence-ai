@@ -31,14 +31,14 @@ One line per experiment, in simple words. Exact numbers with intervals: `tracker
 
 | ID | Question | State |
 |---|---|---|
-| EXP-013 | Does a detector that is not nnU-Net (blob finder + comparison with the patient's own liver) add tumours nnU-Net overlooks? | running |
-| EXP-014 | Were new tumours already visible one scan earlier, and can they be found earlier? | part A (measurement) running; part B (training) only if part A's two rules are met |
+| **EXP-013** | Does a detector that is not nnU-Net (blob finder + small judge network) add tumours nnU-Net overlooks? | **yes, on development data.** Small tumours: paper A 0.693 → 0.752, paper B 0.612 → 0.693. But comparing with the patient's own liver is not the reason: without it the result is the same. Test sets not opened yet |
+| EXP-014 | Were new tumours already visible one scan earlier, and can they be found earlier? | part A: **31 % of the new small tumours were already dark one scan earlier** (test; luck 5 %), model B marks only 5 % of the new tumours early. Rule 1 met; rule 2 (60 blinded pictures) open; then part B (training) |
 
 ## Where the files are
 
 | What | Where (project storage, not in git) |
 |---|---|
-| Pictures of found and missed tumours and false alarms | `outputs/experiments/<EXP>/pictures/` (EXP-001 to 003, 005 to 009, 011b, 012) |
+| Pictures of found and missed tumours and false alarms | `outputs/experiments/<EXP>/pictures/` (EXP-001 to 003, 005 to 009, 011b, 012, 013: development data) |
 | Predicted masks, marks and scores | `outputs/experiments/<EXP>/` |
 | Trained models | `checkpoints/<EXP>/` |
 | Probability files | not kept: they can be made again from the models |
