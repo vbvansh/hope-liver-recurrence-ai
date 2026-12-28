@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-014 (part A = measurement, part B = training, only if part A's rules are met) |
 | Owner | data-lead |
-| Status | part A done (rule 1 met, rule 2 not met); part B started with the changed plan (section 8), step 1 <!-- planned / running / done / failed / abandoned --> |
+| Status | part A done (rule 1 met, rule 2 not met); part B: step 1 passed, steps 2 to 4 ready to run (section 8) <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-28 / – |
 | Parent experiment | EXP-011 (model B, pairs, alignments, labels), EXP-012 (its open question) |
 | Data | CancerVerse v1 + v2 batches 1–3: consecutive scans t1 → t2 with a stored, reliable alignment, validation and test patients: 797 pairs (240 / 557), 406 of them with model B's saved marks on t1 |
@@ -95,8 +95,29 @@ Correction (2026-12-28): the existing judge must not score the training patients
 
 Rule of step 1, written before any of the 60 places was scored: main score = 1 − P(nothing) of paper B's judge (`B_noown`), highest of 7 positions around the place. Most places have no aligned scan before the earlier one (37 of 60 have), so every place is shown the same scan twice. **Met when the AUROC of the 10 places called "tumour" against the other 50 has the lower end of its 95 % interval (patients) above 0.5.** Second score, shown next to it: paper A's five judges, which look at one scan and have never seen a CancerVerse patient; if they meet the same rule and are not clearly worse (AUROC at most 0.05 lower), they do the picking and step 2 is not needed. Limit for picking: the lowest score at which at least 60 % of the early places above it were called tumour (at least 6 places). The 60 places decide only how to pick; the independent test is step 4.
 
+**Step 1 result (2026-12-28): rule met by the main score** (`results/EXP-014b_step1.md`).
+
+| Score | "Tumour" places (10) against the other 50, AUROC | Rule |
+|---|---|---|
+| Judge of paper B, same scan shown twice | **0.84 (0.62 to 0.98)** | met |
+| Five judges of paper A | 0.51 (0.29 to 0.72) | not met |
+| Darkness only | 0.61 (0.44 to 0.78) | – |
+
+Limit for picking: 0.4087. Above it lie 11 of the 30 early places, 7 of them called tumour (64 %), and none of the 30 healthy places. The 64 % is optimistic, because the limit was chosen on the same places. Check that showing the same scan twice works: on later scans of 10 validation pairs the judge separates 20 outlined tumours < 20 mm from 60 other dark spots with AUROC 0.98 (one judge of paper A: 0.70). Paper A's judges fail, so step 2 is needed.
+
+Commands for steps 2 to 4 (the limit is fixed in `pick_places.sh`; the job makes no pictures when fewer than 100 places are picked):
+
+```
+qsub -t 1-5 experiments/EXP-014_early-tumours/judge_folds.sh
+qsub -N hope_e14_mtrain -t 1-20 experiments/EXP-014_early-tumours/measure.sh --train
+qsub -hold_jid hope_e14_judges,hope_e14_mtrain experiments/EXP-014_early-tumours/pick_places.sh
+# after the reader has filled in partB/reading/your_answers.csv:
+python -I experiments/EXP-014_early-tumours/reading.py result --out <HOPE_ROOT>/outputs/experiments/EXP-014/partB
+```
+
 ## 9. Files
 
+- Part B: `judge_places.py` (scores places by shape), `step1_result.py`, `judge_folds.sh` (step 2), `measure.sh --train` + `pick_places.py/.sh` (steps 3 and 4)
 - `measure.py/.sh` (one row per tumour, healthy place and mark), `summarise_014.py` (page with intervals), `reading.py` (blinded pictures and their result), `finish.sh`
 - Big files stay on the cluster: `outputs/experiments/EXP-014/` (`measure/`, `reading/`, `reading_key/`, `reading_solution/`)
 

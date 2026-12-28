@@ -13,6 +13,7 @@ before answering).
 result: joins the filled-in answers with the key: share called "tumour" per group, difference with a 95 % interval
 (bootstrap over patients), counts only; and makes side-by-side pictures (earlier scan | later scan with the outline) of the
 30 early places in <out>/reading_solution/.
+Part B, step 4 (training patients, places picked by pick_places.py): result --out <HOPE_ROOT>/outputs/experiments/EXP-014/partB
 Answers: 1 looks like a tumour, 2 something else (vessel, cyst, fat, edge), 3 nothing there, 4 cannot tell.
 Usage: python -I reading.py make | result [--out <folder>]
 """
@@ -114,6 +115,14 @@ def make(out, aligned, n):
     limit, e, c = pick(T[pd.to_numeric(T.dark_before, errors="coerce").notna()].astype({"dark_before": float}), H, n)
     k = pd.concat([e.assign(group="early")[["pair_id", "patient", "tumour_id", "z", "y", "x", "dark_before", "group"]],
                    c.assign(group="control", tumour_id="")[["pair_id", "patient", "tumour_id", "z", "y", "x", "dark_before", "group"]]])
+    k = write_places(k, out, aligned)
+    q = lambda d: "%.1f (%.1f to %.1f)" % tuple(d.dark_before.quantile([.5, .25, .75]))  # noqa: E731
+    print("pictures %d: early %d of %d patients, control %d of %d patients; darkness (noise units), median and quartiles: early %s, control %s" % (
+        len(k), len(e), e.patient.nunique(), len(c), c.patient.nunique(), q(e), q(c)))
+
+
+def write_places(k, out, aligned):
+    """Random order, one picture per place, the empty answer sheet and the key (also used by pick_places.py)."""
     k = k.sample(frac=1, random_state=1).reset_index(drop=True)
     k.insert(0, "number", range(1, len(k) + 1))
     for d in ("reading", "reading_key"):
@@ -127,9 +136,7 @@ def make(out, aligned, n):
         w = csv.writer(f, lineterminator="\n")
         w.writerow(["number", "answer", "remark"])
         w.writerows([[i, "", ""] for i in k.number])
-    q = lambda d: "%.1f (%.1f to %.1f)" % tuple(d.dark_before.quantile([.5, .25, .75]))  # noqa: E731
-    print("pictures %d: early %d of %d patients, control %d of %d patients; darkness (noise units), median and quartiles: early %s, control %s" % (
-        len(k), len(e), e.patient.nunique(), len(c), c.patient.nunique(), q(e), q(c)))
+    return k
 
 
 def result(out, aligned, release_dirs):
@@ -139,8 +146,8 @@ def result(out, aligned, release_dirs):
     if a.answer.isna().any() or not a.answer.isin(list("1234")).all():
         sys.exit("STOP: %d of %d places have no answer 1-4 yet" % ((~a.answer.isin(list("1234"))).sum(), len(a)))
     d = k.merge(a.astype({"number": int}), on="number")
-    L = ["# EXP-014: blinded picture check (validation patients, earlier scans; counts only)", "", "| Group | Places | 1 looks like a tumour | 2 something else | 3 nothing there | 4 cannot tell |", "|---|---|---|---|---|---|"]
-    for g, name in (("early", "a tumour was outlined there at the next scan"), ("control", "equally dark healthy place")):
+    L = ["# EXP-014: blinded picture check (%s patients, earlier scans; counts only)" % ("training" if "judge" in k else "validation"), "", "| Group | Places | 1 looks like a tumour | 2 something else | 3 nothing there | 4 cannot tell |", "|---|---|---|---|---|---|"]
+    for g, name in (("early", "a tumour was outlined there at the next scan"), ("control", "healthy place, equally suspicious for the judge" if "judge" in k else "equally dark healthy place")):
         s = d[d.group == g]
         L.append("| %s | %d | %s |" % (name, len(s), " | ".join("%d (%.0f %%)" % ((s.answer == v).sum(), 100 * (s.answer == v).mean()) for v in "1234")))
     y = d.assign(t=d.answer == "1")
@@ -191,7 +198,7 @@ def main():
     if a.what == "make":
         make(out, aligned, a.n)
     else:
-        result(out, aligned, [os.path.join(E, "EXP-011a", "labels", "maps"), os.path.join(E, "EXP-012", "val_added", "cases")])
+        result(out, aligned, [os.path.join(E, "EXP-011a", "labels", "maps"), os.path.join(E, "EXP-012", "val_added", "cases"), os.path.join(E, "EXP-012", "train_added", "cases")])
 
 
 if __name__ == "__main__":

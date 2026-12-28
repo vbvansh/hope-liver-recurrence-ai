@@ -17,6 +17,8 @@ them those the network currently finds most tumour-like); spots on haemangiomas 
 to an outline are left out. AdamW, cosine, mixed precision, moving average of the weights. No choice is made on the
 validation data: fixed number of steps, last weights used.
 A: --fold 1..5 = the patient groups of EXP-007b (trained on four, scores the fifth). B: training pairs -> validation pairs.
+B with --fold 1..5 (EXP-014 part B): five groups of the TRAINING patients (seed 0), trained on four, scores the fifth; the
+validation patients are not used at all. Give it its own --out: the folders are called B_<variant>_f<k>.
 Partner marks (--partners <name>=<candidate folder> ...): the finished marks of an nnU-Net model on the held-out cases are
 scored as well (at each mark's centre), so that join.py can combine both. --marks-only adds a partner to a finished run.
 Output (--out/<data>_<variant>[_f<k>]/): model.pt, spots/<case>.npy (class probabilities at the finder's spots),
@@ -266,7 +268,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--data", required=True, choices=["A", "B"])
     ap.add_argument("--variant", required=True, choices=["full", "noown"])
-    ap.add_argument("--fold", type=int, default=0, help="A: patient group 1-5 that is held out")
+    ap.add_argument("--fold", type=int, default=0, help="patient group 1-5 that is held out (A: always; B: only EXP-014)")
     ap.add_argument("--project", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "others")))
     ap.add_argument("--spots", default=None, help="folder made by make_spots.py (default <project>/work/exp013)")
     ap.add_argument("--out", default=None, help="default <project>/checkpoints/EXP-013")
@@ -276,7 +278,7 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="only N training and N held-out cases (tests)")
     a = ap.parse_args()
     src = os.path.join(a.spots or os.path.join(a.project, "work", "exp013"), a.data)
-    name = "%s_%s" % (a.data, a.variant) + ("_f%d" % a.fold if a.data == "A" else "")
+    name = "%s_%s" % (a.data, a.variant) + ("_f%d" % a.fold if a.data == "A" or a.fold else "")
     out = os.path.join(a.out or os.path.join(a.project, "checkpoints", "EXP-013"), name)
     if os.path.exists(os.path.join(out, "DONE")) != a.marks_only:
         print("already done" if not a.marks_only else "STOP: the model is not trained yet"); raise SystemExit(int(a.marks_only))
@@ -295,6 +297,14 @@ def main():
             raise SystemExit("STOP: %d cases have no spot file (make_spots.py)" % len(want - have))
         sp = {c: str(np.load(os.path.join(src, c + ".npz"))["split"]) for c in have}
         train, held = {c for c in sp if sp[c] == "train"}, {c for c in sp if sp[c] == "val"}
+        if a.fold:
+            if a.fold not in (1, 2, 3, 4, 5) or not a.out:
+                raise SystemExit("STOP: --fold must be 1-5 and needs its own --out for data B")
+            pat = {c: str(np.load(os.path.join(src, c + ".npz"))["group"]) for c in train}
+            names = sorted(set(pat.values()))
+            part = dict(zip(names, np.random.default_rng(0).permutation(len(names)) % 5 + 1))
+            held = {c for c in train if part[pat[c]] == a.fold}
+            train = train - held
     if train & held:
         raise SystemExit("STOP: training and held-out cases overlap")
     if not a.limit and (train | held) - have:

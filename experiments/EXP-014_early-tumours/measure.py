@@ -9,6 +9,8 @@ For a patient's consecutive scans t1 -> t2 with a stored alignment (EXP-011a), v
   marks    when model B (EXP-011b) has scored t1 as the later scan of the pair before (t0 -> t1): its "new tumour" marks on
            t1 that touch no outline of t1 (3 mm) are carried onto t2 with the stored alignment. Does a new tumour of t2 lie
            there (3 mm)? Luck = 30 random liver places of t1 with the marks' sizes, carried in the same way.
+With --train (part B, step 3): the same darkness measure for the TRAINING patients (the pairs EXP-013's paper-B judge was
+trained on), no marks; default output <HOPE_ROOT>/outputs/experiments/EXP-014/measure_train/.
 The model never sees t2 for this: its marks on t1 were made from t0 and t1 only.
 Check per pair: t1's outlines carried by this code must equal the stored carried outlines (Dice >= 0.99, else the pair fails).
 
@@ -172,6 +174,21 @@ def carry(itk, pr, cand_dir, first, scores, lab2, ins2, adir, scan1, scan2, rng)
     return M, best
 
 
+def work_train(P):
+    """The training pairs of EXP-011b + EXP-012 (reliable alignment, both scans portal-venous); no scored pair before."""
+    E = os.path.join(P, "outputs", "experiments")
+    p = pd.read_csv(os.path.join(E, "EXP-011a", "pairs", "pairs.csv")).set_index("pair_id", drop=False)
+    out = []
+    for rel in (os.path.join(E, "EXP-011b", "pair_release"), os.path.join(E, "EXP-012", "train_added")):
+        m = pd.read_csv(os.path.join(rel, "manifest.csv"))
+        for i in m[m.split == "train"].case_id:
+            r = p.loc[i]
+            if r.split != "train":
+                raise SystemExit("STOP: a pair of the training list belongs to another split")
+            out.append((r, os.path.join(rel, "cases", i), None, {}))
+    return out
+
+
 def work(P):
     """Every aligned t1 -> t2 pair of validation / test patients, and the scored pair t0 -> t1 before it (if any)."""
     E = os.path.join(P, "outputs", "experiments")
@@ -207,18 +224,19 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--project", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "others")))
     ap.add_argument("--out", default=None)
+    ap.add_argument("--train", action="store_true", help="part B: training patients, darkness only")
     ap.add_argument("--task", type=int, default=1)
     ap.add_argument("--tasks", type=int, default=1)
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
     P = a.project
     E = os.path.join(P, "outputs", "experiments")
-    out = a.out or os.path.join(E, "EXP-014", "measure")
+    out = a.out or os.path.join(E, "EXP-014", "measure_train" if a.train else "measure")
     os.makedirs(out, exist_ok=True)
-    todo = work(P)
+    todo = work_train(P) if a.train else work(P)
     if a.task == 1:
-        print("pairs in all: %d (validation %d, test %d), with a scored scan before: %d" % (
-            len(todo), sum(t[0].split == "val" for t in todo), sum(t[0].split == "test" for t in todo), sum(bool(t[2]) for t in todo)))
+        print("pairs in all: %d (training %d, validation %d, test %d), with a scored scan before: %d" % (
+            len(todo), sum(t[0].split == "train" for t in todo), sum(t[0].split == "val" for t in todo), sum(t[0].split == "test" for t in todo), sum(bool(t[2]) for t in todo)))
     mine = todo[a.task - 1:: a.tasks]
     mine = mine[: a.limit] if a.limit else mine
     import itk
