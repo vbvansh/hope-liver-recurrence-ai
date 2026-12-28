@@ -89,6 +89,15 @@ Data as built: 1,177 training pairs = 733 of model B + 444 with a clean scan (ap
 | Main pairs: new tumours found | 73 → 75 % | 69 → 61 % (−7.9, −11 to −4) |
 | Main pairs: false alarms per pair | 0.80 → 1.20 | 0.64 → 0.72 |
 
+Fair comparison: both models set so that they find the same share of the 744 new tumours of the main test pairs (`equal_share.py`; describes the finished test, nothing is chosen from it):
+
+| Both find | Clean pairs with a false alarm, B → new | Tumour-gone pairs with one | False alarms per main pair |
+|---|---|---|---|
+| 61 % | 35 → 37 % | 60 → 54 % | 0.49 → 0.72 |
+| 65 % | 41 → 42 % | 62 → 62 % | 0.55 → 0.85 |
+| 69 % | 48 → 45 % | 62 → 67 % | 0.65 → 1.01 |
+| 73 % | 52 → 51 % | 65 → 69 % | 0.80 → 1.16 |
+
 Marks on already-there tumours in the main test pairs (first pass mark): 62 → 119. All tumours as targets: 87 → 88 % found.
 
 ## 7. What we learned
@@ -97,12 +106,13 @@ Marks on already-there tumours in the main test pairs (first pass mark): 62 → 
 
 ## 8. Next step
 
-Model B of EXP-011b stays the reference for follow-ups. Before another training: the data lead looks at the false alarms on clean livers (validation pictures `val_clean_livers`), because unlabelled small tumours would change how this problem is measured. EXP-013 tries another way to judge small spots.
+Model B of EXP-011b stays the reference for follow-ups. Before another training: the data lead looks at the false alarms on clean livers (validation pictures `val_clean_livers`), because unlabelled small tumours would change how this problem is measured. EXP-013 tries another way to judge small spots; EXP-014 asks whether some of these alarms are early tumours.
 
 ## 9. Files
 
 - `make_dataset_513.py`, `prepare_012.sh`: added pairs → Dataset513 with model B's plans; validation release for the second pass mark
 - `predict_clean_val.sh`: predictions on the clean validation pairs
+- `equal_share.py`: both models at equal numbers of found tumours
 - `evaluate_012.sh`: scores, comparison with model B, pictures
 - Shared with EXP-011: `align_pairs.py`, `make_extra_tests.py`, `predict_extra.sh`, `evaluate_011b.sh`, `summarise_011b.py`, `merge_candidates.py`, `pair_pictures.py`
 - Big files stay on the cluster: `outputs/experiments/EXP-012/`, `checkpoints/EXP-012/`

@@ -1,0 +1,44 @@
+# All experiments at a glance
+
+One line per experiment, in simple words. Exact numbers with intervals: `tracker.csv` and the card (`README.md`) and tables (`results/`) in each folder. All numbers come from the shared scorer (targets = cancers only, haemangiomas neutral).
+
+**How to read the score:** FROC mean = share of tumours found, averaged over 1/8 to 8 false alarms per scan. 1.0 is perfect. "Small" = under 20 mm.
+
+## One visit (paper A), test set of 170 patients, 257 tumours, 78 of them small
+
+| ID | Question | Test: small / all | Patients with vs without cancer (AUROC) | Answer |
+|---|---|---|---|---|
+| EXP-001 | How good is a tuned nnU-Net (ResEnc M, 4 phases)? | 0.740 / 0.853 | 0.968 | baseline |
+| EXP-002 | Is a bigger network better? | 0.630 / 0.824 | 0.991 | no, worse on small tumours |
+| EXP-003 | How good is the classic nnU-Net? | 0.630 / 0.803 | 0.962 | clearly below EXP-001 |
+| EXP-004 | Which differences are real, and what is missed? | – | – | M beats the others on small tumours; misses are small and faint |
+| EXP-005 | Is one phase (portal-venous) enough? | 0.782 / 0.848 | 0.933 | yes for finding tumours, worse for judging patients |
+| EXP-006 | Does extra practice on small tumours help? | 0.707 / 0.844 | 0.980 | no |
+| **EXP-007a** | The baseline, trained 5 times (4 phases) | **0.760 / 0.869** | 0.973 | **reference for paper A** |
+| EXP-008b | Does training with CancerVerse scans help? | 0.696 / 0.790 | 0.906 | better on CancerVerse (all tumours 0.325 → 0.551), worse on our own data |
+| EXP-009a | One model finds, another judges | 0.773 / 0.848 | 0.968 | not better than the 4-phase model alone |
+| EXP-010 | Fair comparison with the teammate's method | – | – | on hold |
+
+## Follow-up scans (paper B), test: 222 scan pairs, 744 new tumours, 674 of them small
+
+| ID | Question | Test: small / all | "Any new tumour?" (AUROC per pair) | Answer |
+|---|---|---|---|---|
+| EXP-011b, model A | New tumours from the later scan only | 0.350 / 0.331 | 0.811 | cannot tell new from old |
+| **EXP-011b, model B** | Does the earlier scan help? | **0.666 / 0.654** | 0.910 | **yes, clearly: reference for paper B.** Weak: a false alarm in 52 % of the clean follow-ups |
+| EXP-012 | Do clean scans in the training cure these false alarms? | 0.629 / 0.617 | 0.912 | no. At equal numbers of found tumours the alarms on clean livers stay the same (52 vs 51 %) |
+
+## Both papers and new directions
+
+| ID | Question | State |
+|---|---|---|
+| EXP-013 | Does a detector that is not nnU-Net (blob finder + comparison with the patient's own liver) add tumours nnU-Net overlooks? | running |
+| EXP-014 | Were new tumours already visible one scan earlier, and can they be found earlier? | part A (measurement) running; part B (training) only if part A's two rules are met |
+
+## Where the files are
+
+| What | Where (project storage, not in git) |
+|---|---|
+| Pictures of found and missed tumours and false alarms | `outputs/experiments/<EXP>/pictures/` (EXP-001 to 003, 005 to 009, 011b, 012) |
+| Predicted masks, marks and scores | `outputs/experiments/<EXP>/` |
+| Trained models | `checkpoints/<EXP>/` |
+| Probability files | not kept: they can be made again from the models |

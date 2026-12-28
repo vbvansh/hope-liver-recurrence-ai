@@ -7,6 +7,7 @@ Every model experiment for the MICCAI 2027 paper lives here, one folder per expe
 ```text
 experiments/
 ├── README.md               this file: rules and how to start an experiment
+├── RESULTS.md              every experiment in one line, simple words: question, main number, answer
 ├── tracker.csv             one row per experiment (opens in Excel / Google Sheets)
 ├── TEMPLATE.md             the experiment card; copied into each new folder as README.md
 ├── new_experiment.py       creates EXP-<NNN>_<slug>/ from the template and adds the tracker row
