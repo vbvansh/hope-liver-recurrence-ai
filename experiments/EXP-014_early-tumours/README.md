@@ -81,6 +81,8 @@ Difference +33 points (95 % interval +14 to +53, over patients). **Rule 2: not m
 
 By the rule: report it, **no training on these labels**. The data lead wants part B; proposed way that respects the finding (to be decided, it is a changed design and must be written here before it starts): pick early places by shape, with EXP-013's judge network applied to the EARLIER scan, instead of by darkness; check it against the 60 answers; then a second blinded reading of about 40 newly picked places of TRAINING patients; train only if at least 50 % of them are called tumour and at least 20 points more than the healthy places.
 
+Correction (2026-12-28): the existing judge must not score the training patients. The earlier scan of 673 of its 1,177 training pairs (57 %) was also a later scan in its own training, where an early tumour without an outline counted as "nothing". So the judge is first trained again in five patient groups, each time without the patients it scores. Still open: the data lead's decision.
+
 ## 9. Files
 
 - `measure.py/.sh` (one row per tumour, healthy place and mark), `summarise_014.py` (page with intervals), `reading.py` (blinded pictures and their result), `finish.sh`

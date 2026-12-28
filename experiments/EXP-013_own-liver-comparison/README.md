@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-013 |
 | Owner | data-lead |
-| Status | done: development data (tests not opened) <!-- planned / running / done / failed / abandoned --> |
+| Status | done on development data; test check built and frozen, test not opened <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-25 / 2026-12-28 |
 | Parent experiment | EXP-007 (paper A partner), EXP-011 / EXP-012 (paper B partner) |
 | Data | Paper A: release v1.1, 673 training + validation patients. Paper B: CancerVerse follow-up pairs of EXP-011b + the clean pairs of EXP-012 |
@@ -39,6 +39,20 @@ qsub -t 1-40 -hold_jid hope_prep012 experiments/EXP-013_own-liver-comparison/mak
 qsub -N hope_e13_smoke -hold_jid hope_e13_spots experiments/EXP-013_own-liver-comparison/judge.sh smoke
 qsub -t 1-12 -hold_jid hope_e13_smoke experiments/EXP-013_own-liver-comparison/judge.sh
 for v in A_007b A_007a B_011b B_clean B_012; do qsub -hold_jid hope_e13_judge experiments/EXP-013_own-liver-comparison/evaluate.sh $v; done
+```
+
+Test check (section 8), in two stages:
+
+```
+# stage 0, development data only, done 2026-12-28: regression + pass marks + checksums of the judges -> results/EXP-013_test_frozen_*.json
+bash experiments/EXP-013_own-liver-comparison/freeze_test.sh
+# stage 1, blind: spots and judge scores of the test scans, no tumour map is opened
+qsub -N hope_e13_tspots -t 1-5 experiments/EXP-013_own-liver-comparison/make_spots.sh A_test
+qsub -N hope_e13_tspots -t 1-20 experiments/EXP-013_own-liver-comparison/make_spots.sh B_test
+qsub -hold_jid hope_e13_tspots experiments/EXP-013_own-liver-comparison/judge_test.sh
+# stage 2, opens the test once (after stage 1 has been checked)
+qsub experiments/EXP-013_own-liver-comparison/evaluate_test.sh
+qsub -hold_jid hope_e13_teval experiments/EXP-013_own-liver-comparison/pictures_test.sh
 ```
 
 ## 5. Evaluation (written 2026-12-25, before any training)
@@ -115,8 +129,13 @@ Keep finder + judge in the simpler version **without own liver**. The test sets 
 
 Known weak point, accepted: in paper A the test marks and scores are averages of five models, the regression was fitted on single-model scores. Whatever the result, it is reported; nothing is changed after it. The version with own liver is not run on the test.
 
+**As built (2026-12-28, before any test file was made).** (1) The regression, the pass marks and the checksums of the judges are frozen in `results/EXP-013_test_frozen_*.json` and committed before the test scans are touched. (2) Finder, judge and joining run blind: they never open a tumour map; right or wrong is decided by the shared scorer only. (3) nnU-Net alone is scored first and must repeat its known test numbers, otherwise the job stops before the joined method is scored. (4) A second run is only possible with the same frozen files. (5) Clarification: "pair AUROC" on the extra pairs is the same for both methods by design, because the judge does not decide on pairs (model B's own pair score is kept, as on the development data); the joined method can only change marks and false alarms there. The same holds for the patient decision in paper A.
+
+Tests on development cases: the blind finder gives the stored spots exactly (4 cases); the judge step repeats the stored scores (differences below 0.001, graphics card vs processor); the regression fitted on four patient groups and applied blind to the fifth repeats the stored joined scores exactly (paper B 33 pairs, 1,553 scores; paper A 12 patients, 574 scores; difference 0, all maps identical); the development path of `join.py` is unchanged (373 files identical); the complete evaluation job was rehearsed on 60 development patients and the 138 + 60 validation pairs (nnU-Net alone repeats its known numbers; both stop guards work).
+
 ## 9. Files
 
+- Test check: `freeze_test.sh`, `judge_test.py/.sh`, `evaluate_test.sh`, `summarise_test.py`, `pictures_test.sh`; blind modes in `make_spots.py` (`A_test`, `B_test`) and `join.py` (`--freeze`, `--frozen`)
 - `new_finds.py` pictures of the never-marked tumours; `pretests/` the measurements of 25 Dec that led to this experiment
 - `spots.py` finder; `make_spots.py/.sh` data; `judge.py/.sh` network, training, scoring; `join.py` common score; `evaluate.sh`, `summarise_013.py`
 - Big files stay on the cluster: `work/exp013/` (temporary), `checkpoints/EXP-013/`, `outputs/experiments/EXP-013/`

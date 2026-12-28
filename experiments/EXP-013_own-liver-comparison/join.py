@@ -16,6 +16,10 @@ judge, nor the regression has seen the patient it scores. B: five random groups 
 For the fit a mark counts as right when the shared scorer called it a hit, and a new spot when its drawn mark meets the
 same rule (IoU >= 0.1 with a target nnU-Net did not hit); neutral ones are left out. The patient score is nnU-Net's own for joined / rescored (the judge does not decide on patients here).
 Final numbers come from evaluation/scorer.py only.
+Test check (card section 8), two extra modes:
+  --freeze <json>   development cases: ONE regression fitted on all of them, written to a file; nothing else is made
+  --frozen <json>   test cases: that regression applied unchanged; the tumour maps are never opened. The judge's scores come
+                    from judge_test.py (--judge-scores); only joined_<variant> is made
 Usage: python -I join.py --data A --partner EXP-007b --partner-dir <candidates> --partner-score <score folder of the
        scorer> --cases <list> --release <release> --variants full noown --out <folder> [--workers 4]
 """
@@ -81,7 +85,7 @@ def features(nn, p, touch):
     return np.column_stack(x)
 
 
-def fit(x, y):
+def fit_all(x, y):
     """Logistic regression on standardised features. Very weak penalty (0.1 / n): correct new spots are rare (< 1 % of the
     rows), a usual penalty would push all of them to zero (seen in the test with a perfect judge)."""
     l2 = 0.1 / len(y)
@@ -92,8 +96,17 @@ def fit(x, y):
         s = z @ w
         p = 1 / (1 + np.exp(-s))
         return (np.logaddexp(0, s) - y * s).mean() + l2 * (w[1:] ** 2).sum(), z.T @ (p - y) / len(y) + 2 * l2 * np.r_[0, w[1:]]
-    w = minimize(f, np.zeros(z.shape[1]), jac=True, method="L-BFGS-B").x
-    return lambda q: 1 / (1 + np.exp(-(np.column_stack([q[:, 0], (q[:, 1:] - mu) / sd]) @ w)))
+    return {"mu": mu, "sd": sd, "w": minimize(f, np.zeros(z.shape[1]), jac=True, method="L-BFGS-B").x}
+
+
+def use(m, q):
+    """Common score of the rows q with a fitted regression."""
+    return 1 / (1 + np.exp(-(np.column_stack([q[:, 0], (q[:, 1:] - m["mu"]) / m["sd"]]) @ m["w"])))
+
+
+def fit(x, y):
+    m = fit_all(x, y)
+    return lambda q: use(m, q)
 
 
 def right(v, ins, lab, data):
@@ -121,12 +134,13 @@ def read_case(job):
     cmap = sitk.GetArrayFromImage(sitk.ReadImage(os.path.join(a["partner_dir"], case + "_candidates.nii.gz")))
     if tuple(z["full_shape"]) != cmap.shape:
         raise SystemExit("STOP: spots and partner marks are on different grids")
-    lab, ins = (sitk.GetArrayFromImage(sitk.ReadImage(os.path.join(a["cases"], case, n + ".nii.gz"))) for n in ("lesion_label", "lesion_instances"))
+    if a["cases"]:                                                 # None = test check: the tumour maps stay closed
+        lab, ins = (sitk.GetArrayFromImage(sitk.ReadImage(os.path.join(a["cases"], case, n + ".nii.gz"))) for n in ("lesion_label", "lesion_instances"))
     xyz = s[:, :3] + z["offset"]
 
     def pack(use):
         g = [[use[i] for i in k] for k in group_spots(xyz[use], s[use, 3], ps[use, 1], TOP)] if len(use) else []
-        ok = [right(drawn(cmap.shape, xyz[k], s[k, 3]), ins, lab, a["data"]) for k in g]
+        ok = [right(drawn(cmap.shape, xyz[k], s[k, 3]), ins, lab, a["data"]) for k in g] if a["cases"] else [(0, True)] * len(g)
         return {"xyz": [xyz[k] for k in g], "r": [s[k, 3] for k in g], "p": ps[[k[0] for k in g]] if g else ps[:0], "right": ok,
                 "touch": [np.nanmax(np.r_[touch[k], -1.0]) for k in g]}
     every, size, free = np.arange(len(s)), np.bincount(cmap.ravel()), []
@@ -186,6 +200,55 @@ def save(folder, cases, ref, partner_dir, balls, ball_scores, mark_scores, patie
         w.writerows([[c, patient(c)] for c in cases])
 
 
+def test_check(a):
+    """joined_<variant> of the test cases with the frozen regression. Nothing here opens a tumour map: right / wrong is left
+    to the scorer, and the partner's own maps give the grid."""
+    m = json.load(open(a.frozen))
+    v = m["variant"]
+    if (m["data"], m["partner"]) != (a.data, a.partner) or a.variants != [v]:
+        sys.exit("STOP: the frozen regression belongs to another view")
+    m.update({k: np.array(m[k]) for k in ("mu", "sd", "w")})
+    cases = [l.strip() for l in open(a.cases) if l.strip()]
+    pscore = {(r["case_id"], int(r["candidate_id"])): float(r["score"]) for r in rows_of(os.path.join(a.partner_dir, "scores.csv"))}
+    patient = {r["case_id"]: r["score"] for r in rows_of(os.path.join(a.partner_dir, "patient_scores.csv"))}
+    args = {"spots": a.spots, "runs": {v: {c: a.judge_scores for c in cases}}, "partner": a.partner, "partner_dir": a.partner_dir,
+            "data": a.data, "cases": None, "pscore": pscore}
+    with ProcessPoolExecutor(a.workers) as ex:
+        got = {r[0]: r[1:] for r in ex.map(read_case, [(c, args, v) for c in cases], chunksize=4)}
+    F, _, where = table(cases, got, pscore, None)
+    ms, bs = {}, {c: [] for c in cases}
+    for (c, kind, k), p in zip(where, use(m, F)):
+        if kind == "mark":
+            ms.setdefault(c, []).append((k, p))
+        else:
+            bs[c].append(p)
+    balls = {c: list(zip(got[c][1]["xyz"], got[c][1]["r"])) for c in cases}
+    ref = lambda c: os.path.join(a.partner_dir, c + "_candidates.nii.gz")  # noqa: E731
+    save(os.path.join(a.out, "joined_" + v), cases, ref, a.partner_dir, balls, bs, ms, lambda c: patient[c], a.workers)
+    print("joined with the frozen regression: %d cases, %d marks, %d new spots; no tumour map opened" % (
+        len(cases), sum(map(len, ms.values())), sum(map(len, bs.values()))))
+
+
+def table(cases, got, pscore, status):
+    """One row per mark of the partner and per new spot: features before scaling, right (1 / 0 / nan = left out), where.
+    status None = test check: nothing is known about right or wrong."""
+    X, Y, where = [], [], []
+    for c in cases:
+        _, free, num, pm = got[c]
+        hit = {status[(c, int(k))][1] for k in num if status.get((c, int(k)), ("", ""))[0] == "TP"} if status else set()
+        for k, p in zip(num, pm):
+            st = status[(c, int(k))][0] if status else "neutral"
+            X.append((pscore[(c, int(k))], np.nan, *p[1:])); where.append((c, "mark", int(k)))
+            Y.append(np.nan if st == "neutral" else float(st == "TP"))
+        for i in range(len(free["r"])):
+            p = free["p"][i]
+            X.append((np.nan, free["touch"][i] if free["touch"][i] >= 0 else np.nan, *p[1:])); where.append((c, "spot", i))
+            tum, neutral = free["right"][i]
+            Y.append(np.nan if neutral else float(tum > 0 and str(tum) not in hit))
+    X = np.array(X, float)
+    return features(X[:, 0], X[:, 2:], X[:, 1]), np.array(Y), where
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--data", required=True, choices=["A", "B"])
@@ -194,14 +257,21 @@ def main():
     ap.add_argument("--models", default=None, help="default <project>/checkpoints/EXP-013")
     ap.add_argument("--partner", required=True)
     ap.add_argument("--partner-dir", required=True)
-    ap.add_argument("--partner-score", required=True, help="the scorer's output folder of the partner alone, same cases")
+    ap.add_argument("--partner-score", default=None, help="the scorer's output folder of the partner alone, same cases")
     ap.add_argument("--cases", required=True)
-    ap.add_argument("--release", required=True)
+    ap.add_argument("--release", default=None)
     ap.add_argument("--groups", default=None, help="B: case_id, group (patient)")
     ap.add_argument("--variants", nargs="+", default=["full", "noown"])
-    ap.add_argument("--out", required=True)
+    ap.add_argument("--freeze", default=None, help="write one regression fitted on all --cases to this file and stop")
+    ap.add_argument("--frozen", default=None, help="test check: apply this regression, tumour maps closed")
+    ap.add_argument("--judge-scores", default=None, help="with --frozen: folder made by judge_test.py")
+    ap.add_argument("--out", default=None)
     ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args()
+    if not a.frozen and not (a.partner_score and a.release) or not a.freeze and not a.out or a.frozen and not a.judge_scores:
+        sys.exit("STOP: development needs --partner-score and --release, --frozen needs --judge-scores, all but --freeze need --out")
+    if a.frozen:
+        return test_check(a)
     cases = [l.strip() for l in open(a.cases) if l.strip()]
     models = a.models or os.path.join(a.project, "checkpoints", "EXP-013")
     runs = {}
@@ -232,23 +302,17 @@ def main():
     for v in a.variants:
         with ProcessPoolExecutor(a.workers) as ex:
             got = {r[0]: r[1:] for r in ex.map(read_case, [(c, args, v) for c in cases], chunksize=4)}
-        X, Y, G, where = [], [], [], []
-        for c in cases:
-            _, free, num, pm = got[c]
-            hit = {status[(c, int(k))][1] for k in num if status.get((c, int(k)), ("", ""))[0] == "TP"}
-            for k, p in zip(num, pm):
-                st = status[(c, int(k))][0]
-                X.append((pscore[(c, int(k))], np.nan, *p[1:])); G.append(group[c]); where.append((c, "mark", int(k)))
-                Y.append(np.nan if st == "neutral" else float(st == "TP"))
-            for i in range(len(free["r"])):
-                p = free["p"][i]
-                X.append((np.nan, free["touch"][i] if free["touch"][i] >= 0 else np.nan, *p[1:])); G.append(group[c]); where.append((c, "spot", i))
-                tum, neutral = free["right"][i]
-                Y.append(np.nan if neutral else float(tum > 0 and str(tum) not in hit))
-        X, Y, G = np.array(X, float), np.array(Y), np.array([str(g) for g in G])
-        F = features(X[:, 0], X[:, 2:], X[:, 1])
-        P, only = np.zeros(len(X)), np.zeros(len(X))
+        F, Y, where = table(cases, got, pscore, status)
         mark = np.array([w[1] == "mark" for w in where])
+        if a.freeze:
+            ok = np.isfinite(Y)
+            m = fit_all(F[ok], Y[ok])
+            json.dump({"data": a.data, "partner": a.partner, "variant": v, "cases": len(cases), "rows": int(ok.sum()), "right_marks": int(Y[ok & mark].sum()),
+                       "right_new_spots": int(Y[ok & ~mark].sum()), **{k: x.tolist() for k, x in m.items()}}, open(a.freeze, "w"), indent=1)
+            print("frozen: %s %s %s, %d cases, %d rows" % (a.data, a.partner, v, len(cases), ok.sum()))
+            return
+        G = np.array([str(group[w[0]]) for w in where])
+        P, only = np.zeros(len(F)), np.zeros(len(F))
         for g in sorted(set(G)):
             tr = (G != g) & np.isfinite(Y)
             P[G == g] = fit(F[tr], Y[tr])(F[G == g])

@@ -31,7 +31,7 @@ One line per experiment, in simple words. Exact numbers with intervals: `tracker
 
 | ID | Question | State |
 |---|---|---|
-| **EXP-013** | Does a detector that is not nnU-Net (blob finder + small judge network) add tumours nnU-Net overlooks? | **yes, on development data.** Small tumours: paper A 0.693 → 0.752, paper B 0.612 → 0.693. But comparing with the patient's own liver is not the reason: without it the result is the same. Test check decided, protocol fixed, not run yet |
+| **EXP-013** | Does a detector that is not nnU-Net (blob finder + small judge network) add tumours nnU-Net overlooks? | **yes, on development data.** Small tumours: paper A 0.693 → 0.752, paper B 0.612 → 0.693. But comparing with the patient's own liver is not the reason: without it the result is the same. Test check built and frozen, not run yet |
 | EXP-014 | Were new tumours already visible one scan earlier, and can they be found earlier? | part A done: **31 % of the new small tumours were already dark one scan earlier** (test; luck 5 %). In a blinded check 1 in 3 of these places looked like a tumour, no healthy place did: roughly 1 new small tumour in 10 could have been recognised about 100 days earlier. Too few to train on dark places (rule 2 not met): part B needs better early labels |
 
 ## Where the files are

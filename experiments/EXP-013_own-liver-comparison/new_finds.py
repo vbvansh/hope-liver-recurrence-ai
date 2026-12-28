@@ -5,6 +5,7 @@ Folders: now_found/ (nnU-Net has no mark, the joined method finds it), still_mis
 that come from the new spots; at most 60). Drawing = evaluation/pictures.py (whole slice + 4x zoom; green truth, red the
 joined method's marks, yellow ignore). index.csv holds case ids: keep on disk. Development data (cross-validation).
 Usage: python -I new_finds.py --view <EXP-013/A_007b> --release <processed/v1> --out <folder> [--method joined_full]
+       [--split dev]   (test check: --method joined_noown --split test; test pictures only to look, never to tune)
 """
 import argparse
 import csv
@@ -24,11 +25,12 @@ def main():
     ap.add_argument("--release", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--method", default="joined_full")
+    ap.add_argument("--split", default="dev")
     ap.add_argument("--rate", type=float, default=1.0)
     a = ap.parse_args()
-    R = lambda m, f: list(csv.DictReader(open(os.path.join(a.view, "outputs", "experiments", m, "score_dev", f))))  # noqa: E731
+    R = lambda m, f: list(csv.DictReader(open(os.path.join(a.view, "outputs", "experiments", m, "score_" + a.split, f))))  # noqa: E731
     num = lambda x: None if x in ("", "None") else float(x)  # noqa: E731
-    n = sum(bool(l.strip()) for l in open(os.path.join(a.view, "outputs", "experiments", a.method, "dev_cases.txt")))
+    n = sum(bool(l.strip()) for l in open(os.path.join(a.view, "outputs", "experiments", a.method, a.split + "_cases.txt")))
     cand = R(a.method, "candidates.csv")
     fp = sorted((float(r["score"]) for r in cand if r["status"] not in ("TP", "neutral")), reverse=True)
     thr = fp[int(a.rate * n)]
@@ -52,7 +54,7 @@ def main():
     for c in sorted(items):
         d = os.path.join(a.release, "cases", c)
         img, ins, lab = (P.read(os.path.join(d, f + ".nii.gz")) for f in ("image_pvp", "lesion_instances", "lesion_label"))
-        m = P.read(os.path.join(a.view, "outputs", "experiments", a.method, "candidates_dev", c + "_candidates.nii.gz"))
+        m = P.read(os.path.join(a.view, "outputs", "experiments", a.method, "candidates_" + a.split, c + "_candidates.nii.gz"))
         ans = np.isin(m, above.get(c, [])) & (m > 0)
         for folder, kind, i, cap in items[c]:
             mask = (ins == i) if kind == "t" else (m == i)

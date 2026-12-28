@@ -10,7 +10,10 @@ Data (--data):
      patient groups as EXP-007b); classes 1 malignant, 2 haemangioma, 3 ignore
   B  follow-up pairs: EXP-011b's training + validation pairs and EXP-012's added pairs with a clean scan; classes 1 new,
      2 already there, 3 unsure / ignore
-The test sets are not touched here.
+Test check (card section 8, 28 Dec 2026), same finder, same settings, BLIND: the tumour maps are never opened, so the
+stored answers are empty; stops when a test patient is also a development patient:
+  A_test  the 170 test patients of release v1.1
+  B_test  EXP-011b's 222 main test pairs + the 234 extra test pairs (tumour appears / gone / clean)
 Output (--out, default <HOPE_ROOT>/work/exp013/): <data>/<case>.npz, <data>/report_<task>.csv (no ids in the log).
 ~8 s per scan, 1.5 GB; finished cases are skipped. Usage: python -I make_spots.py --data A --task K --tasks N
 """
@@ -51,8 +54,27 @@ def case_list(data, P, added=True):
             d = os.path.join(rel, c)
             out.append((c, os.path.join(d, "image_pvp.nii.gz"), os.path.join(d, "liver_pvp.nii.gz"), None, d, "dev", c))
         return out
-    raw = os.path.join(P, "processed", "nnunet", "nnUNet_raw", "Dataset512_EXP011B_WithPrior", "imagesTr")
+    N = os.path.join(P, "processed", "nnunet")
     main = os.path.join(E, "EXP-011b", "pair_release")
+    if data == "A_test":
+        test, dev = ids(os.path.join(E, "EXP-007b", "test_cases.txt")), ids(os.path.join(E, "EXP-007b", "cv_cases.txt"))
+        if set(test) & set(dev):
+            sys.exit("STOP: a test patient is also a development patient")
+        d = os.path.join(P, "processed", "v1", "cases")
+        return [(c, os.path.join(d, c, "image_pvp.nii.gz"), os.path.join(d, c, "liver_pvp.nii.gz"), None, None, "test", c) for c in test]
+    if data == "B_test":
+        m = pd.read_csv(os.path.join(main, "manifest.csv"))
+        x = pd.read_csv(os.path.join(E, "EXP-011b", "extra_release", "manifest.csv"))
+        if (x.split != "test").any() or set(m[m.split != "test"].patient) & (set(m[m.split == "test"].patient) | set(x.patient)):
+            sys.exit("STOP: a test patient is also a development patient")
+        for t, img in ((m[m.split == "test"], os.path.join(N, "nnUNet_raw", "Dataset512_EXP011B_WithPrior", "imagesTs")),
+                       (x, os.path.join(N, "exp011b_extra", "B"))):
+            for r in t.itertuples():
+                im = os.path.join(img, r.case_id + "_0000.nii.gz")
+                out.append((r.case_id, im, os.path.join(os.path.dirname(os.path.realpath(im)), "liver.nii.gz"),
+                            os.path.join(img, r.case_id + "_0001.nii.gz"), None, "test", r.patient))
+        return out
+    raw = os.path.join(N, "nnUNet_raw", "Dataset512_EXP011B_WithPrior", "imagesTr")
     sets = [(main, raw)]
     for s in ("train", "val") if added else ():
         sets.append((os.path.join(E, "EXP-012", s + "_added"), os.path.join(P, "processed", "nnunet", "exp012_added", s, "B")))
@@ -66,11 +88,14 @@ def case_list(data, P, added=True):
     return out
 
 
-def build(c):
+def build(c, blind=False):
     case, image, liver_p, earlier, ans, split, group = c
     img, liver = read(image).astype(np.float32), read(liver_p) > 0
     spots, ref, info = S.find(img, liver)
-    lab, ins = read(os.path.join(ans, "lesion_label.nii.gz")), read(os.path.join(ans, "lesion_instances.nii.gz"))
+    if blind:                                                      # test check: no tumour map is opened
+        lab = ins = np.zeros(img.shape, np.uint8)
+    else:
+        lab, ins = read(os.path.join(ans, "lesion_label.nii.gz")), read(os.path.join(ans, "lesion_instances.nii.gz"))
     box = nd.find_objects((liver if liver.any() else np.ones_like(liver)).astype(np.uint8))[0]
     box = tuple(slice(max(0, s.start - MARGIN), min(n, s.stop + MARGIN)) for s, n in zip(box, img.shape))
     off = np.array([s.start for s in box])
@@ -99,13 +124,15 @@ def build(c):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--project", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "others")))
-    ap.add_argument("--data", required=True, choices=["A", "B"])
+    ap.add_argument("--data", required=True, choices=["A", "B", "A_test", "B_test"])
     ap.add_argument("--out", default=None)
     ap.add_argument("--task", type=int, default=1)
     ap.add_argument("--tasks", type=int, default=1)
     ap.add_argument("--without-added", action="store_true", help="B: only EXP-011b's pairs (tests before EXP-012's pairs exist)")
+    ap.add_argument("--blind", action="store_true", help="never open the tumour maps (always on for the test sets)")
     ap.add_argument("--limit", type=int, default=0, help="only N cases, spread over the list (tests)")
     a = ap.parse_args()
+    blind = a.blind or a.data.endswith("_test")
     out = os.path.join(a.out or os.path.join(a.project, "work", "exp013"), a.data)
     os.makedirs(out, exist_ok=True)
     cases = case_list(a.data, a.project, not a.without_added)
@@ -126,7 +153,7 @@ def main():
         if os.path.exists(dst):
             skipped += 1
             continue
-        data, rep, m, on = build(c)
+        data, rep, m, on = build(c, blind)
         part = dst[:-4] + ".part%d.npz" % os.getpid()
         np.savez(part, **data)
         os.replace(part, dst)
@@ -136,6 +163,9 @@ def main():
             print("  %d / %d" % (k, len(todo)), flush=True)
     if rows:
         pd.DataFrame(rows).to_csv(os.path.join(out, "report_%d_%d.csv" % (a.task, os.getpid())), index=False, lineterminator="\n")
+    if blind:
+        print("data %s: %d cases made, %d already there; blind: no tumour map opened" % (a.data, done, skipped))
+        return
     print("data %s: %d cases made, %d already there; reference places %d, of them on an outlined tumour %d (%.1f %%)" % (
         a.data, done, skipped, n_ref, n_on, 100 * n_on / max(1, n_ref)))
 
