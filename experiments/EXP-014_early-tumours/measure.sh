@@ -1,0 +1,19 @@
+#!/bin/bash
+# EXP-014 part A, step 1: measure.py over all pairs (797 pairs, 16 per task, ~10 min). CPU array.
+#   qsub -t 1-50 experiments/EXP-014_early-tumours/measure.sh
+# A task that failed can be submitted again WITH THE SAME RANGE 1-50 (the pairs of a task depend on it).
+#$ -S /bin/bash
+#$ -N hope_e14_measure
+#$ -pe smp 2
+#$ -l tmem=3G
+#$ -l h_rt=4:00:00
+#$ -cwd
+#$ -j y
+#$ -o logs/$JOB_NAME.$JOB_ID.$TASK_ID.log
+source data_pipeline/jobs/project_env.sh
+export OMP_NUM_THREADS=2
+echo "Job $JOB_ID task $SGE_TASK_ID started $(date)"
+status=0
+"$HOPE_PYTHON" -I -u experiments/EXP-014_early-tumours/measure.py --project "$HOPE_ROOT" --task "$SGE_TASK_ID" --tasks "$SGE_TASK_LAST" || status=$?
+echo "Job finished $(date), exit status $status"
+exit $status

@@ -54,11 +54,21 @@ Known limits: an early place can be dark for another reason (vessel, cyst); Canc
 
 ## 6. Results
 
-–
+**Part A, measurement (2026-12-28, 797 pairs, 0 failed; `results/EXP-014a_summary.md`):**
+
+| Question | Validation | Test | Luck |
+|---|---|---|---|
+| New tumours < 20 mm already dark at the same place one scan earlier | 121 of 493 (25 %, 19 to 31) | **263 of 848 (31 %, 24 to 41)** | 5 % |
+| New tumours model B had marked one scan early (its pass mark) | 4 of 319 (1 %, 0 to 3) | 27 of 599 (5 %, 2 to 7) | ≤ 2 % |
+| Model B's alarms that become an outlined tumour at the next scan | 4 of 102 (4 %, 0 to 11) | 29 of 201 (14 %, 8 to 23) | 1 / 3 % |
+
+Days between the two scans: median about 100. **Rule 1: met** (test, lower end 24 %, needed 10 %). The first look of the morning (30 %, validation) had only the pairs with tumours on both dates; with the "tumour appears" pairs it is 25 %.
+
+**Blinded picture check:** 60 pictures ready (30 early places of 20 patients, 30 healthy places of 20 patients, equally dark: median −1.5 noise units in both groups); waiting for the reader.
 
 ## 7. What we learned
 
-–
+So far: about three in ten new small tumours leave a dark trace one scan earlier, but model B uses almost none of it (5 %). Whether the traces look like tumours is open (rule 2).
 
 ## 8. Next step
 
