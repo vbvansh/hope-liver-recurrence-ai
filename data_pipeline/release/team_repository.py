@@ -427,8 +427,8 @@ def build_cancerverse(project, root):
             "The phase comes from the scan header and can be wrong. The diagnosis comes from hospital codes and is not a pathology result.",
             "The older name `cancerverse_v1` or `cancerverse_v2` inside `case.json` only says in which of our two processing rounds the scan was prepared."] + COMMON_KNOW),
         LOAD.format(lst="train.txt", img="image.nii.gz", note="   # only if the file exists"),
-        "## Licence and citation\n\n- **CC BY-NC-ND 4.0: research only, not commercial.** The CancerVerse authors allowed us to share these prepared files **inside the HOPE team only**. "
-        "Do not pass them on, do not publish them and do not share models trained on them outside the team without asking.\n"
+        "## Licence and citation\n\n- **CC BY-NC-ND 4.0: research only, not commercial.** Please keep these files **inside our team**: "
+        "do not pass them on, do not publish them, and do not share models trained on them outside the team without asking.\n"
         "- Please cite: CancerVerse (MICCAI 2026), https://papers.miccai.org/miccai-2026/0148-Paper0562.html; data: https://huggingface.co/datasets/BodyMaps/CancerVerse.\n"
         "- Liver masks: TotalSegmentator (Wasserthal et al., *Radiology: AI* 2023).\n\nQuestions: Vansh (HOPE data lead)."])
     write(os.path.join(out, "README.md"), text)
@@ -461,7 +461,7 @@ Six public CT datasets of liver tumours, all prepared in **the same simple forma
 1. Use the split lists in each folder and do not make your own split. Then our results can be compared.
 2. Label 3 means *ignore*: it is neither right nor wrong, in training and in testing.
 3. Please do not change files here. Copy them to your own computer or cluster first.
-4. **CancerVerse is only for our team.** Its authors allowed sharing inside HOPE, not outside.
+4. **CancerVerse is only for our team.** Please do not pass it on.
 
 ## Download
 
