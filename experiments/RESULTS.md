@@ -24,15 +24,16 @@ One line per experiment, in simple words. Exact numbers with intervals: `tracker
 | ID | Question | Test: small / all | "Any new tumour?" (AUROC per pair) | Answer |
 |---|---|---|---|---|
 | EXP-011b, model A | New tumours from the later scan only | 0.350 / 0.331 | 0.811 | cannot tell new from old |
-| **EXP-011b, model B** | Does the earlier scan help? | **0.666 / 0.654** | 0.910 | **yes, clearly: reference for paper B.** Weak: a false alarm in 52 % of the clean follow-ups |
+| **EXP-011b, model B** | Does the earlier scan help? | **0.666 / 0.654** | 0.910 | **yes, clearly** (reference until 29 Dec 2026). Weak: a false alarm in 52 % of the clean follow-ups |
 | EXP-012 | Do clean scans in the training cure these false alarms? | 0.629 / 0.617 | 0.912 | no. At equal numbers of found tumours the alarms on clean livers stay the same (52 vs 51 %) |
+| **EXP-013, model B + helper** | Does a second reader (finder + judge) make model B better? | **0.749 / 0.732** | 0.910 (unchanged by design) | **yes: best method for paper B since 29 Dec 2026.** False alarm in 37 % of the clean follow-ups |
 
 ## Both papers and new directions
 
 | ID | Question | State |
 |---|---|---|
 | **EXP-013** | Does a detector that is not nnU-Net (blob finder + small judge network) add tumours nnU-Net overlooks? | **yes, on development data.** Small tumours: paper A 0.693 → 0.752, paper B 0.612 → 0.693. But comparing with the patient's own liver is not the reason: without it the result is the same. **Test (opened once, 28 Dec): paper B confirmed, 0.666 → 0.749 (+0.083, +0.056 to +0.112), clean follow-ups with a false alarm 52 → 37 %; paper A not confirmed, 0.799 → 0.815 (+0.017, −0.017 to +0.044)** |
-| EXP-014 | Were new tumours already visible one scan earlier, and can they be found earlier? | part A done: **31 % of the new small tumours were already dark one scan earlier** (test; luck 5 %). In a blinded check 1 in 3 of these places looked like a tumour, no healthy place did: roughly 1 new small tumour in 10 could have been recognised about 100 days earlier. Too few to train on dark places (rule 2 not met). Part B: a judge that looks at the shape picks better places (step 1 passed: 7 of 11 picked places looked like a tumour, no healthy place was picked); 433 places of training patients picked, second blinded reading open |
+| EXP-014 | Were new tumours already visible one scan earlier, and can they be found earlier? | part A done: **31 % of the new small tumours were already dark one scan earlier** (test; luck 5 %). In a blinded check 1 in 3 of these places looked like a tumour, no healthy place did: roughly 1 new small tumour in 10 could have been recognised about 100 days earlier. Too few to train on dark places (rule 2 not met). Part B: a judge that looks at the shape picks better places (step 1 passed: 7 of 11 picked places looked like a tumour, no healthy place was picked); 433 places of training patients picked; second blinded reading: 12 of 20 picked places looked like a tumour, 7 of 20 equally suspicious healthy places (rule met, thin evidence); training not started |
 
 ## Where the files are
 

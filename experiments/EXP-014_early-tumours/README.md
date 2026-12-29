@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-014 (part A = measurement, part B = training, only if part A's rules are met) |
 | Owner | data-lead |
-| Status | part A done (rule 1 met, rule 2 not met); part B: steps 1 to 3 done, second blinded reading open (section 8) <!-- planned / running / done / failed / abandoned --> |
+| Status | part A done (rule 1 met, rule 2 not met); part B: steps 1 to 4 done, rule of the second reading met; step 5 (training) not started, design open (section 8) <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-28 / – |
 | Parent experiment | EXP-011 (model B, pairs, alignments, labels), EXP-012 (its open question) |
 | Data | CancerVerse v1 + v2 batches 1–3: consecutive scans t1 → t2 with a stored, reliable alignment, validation and test patients: 797 pairs (240 / 557), 406 of them with model B's saved marks on t1 |
@@ -105,7 +105,18 @@ Rule of step 1, written before any of the 60 places was scored: main score = 1 �
 
 Limit for picking: 0.4087. Above it lie 11 of the 30 early places, 7 of them called tumour (64 %), and none of the 30 healthy places. The 64 % is optimistic, because the limit was chosen on the same places. Check that showing the same scan twice works: on later scans of 10 validation pairs the judge separates 20 outlined tumours < 20 mm from 60 other dark spots with AUROC 0.98 (one judge of paper A: 0.70). Paper A's judges fail, so step 2 is needed.
 
-**Steps 2 and 3 (2026-12-28, jobs 8133994, 8133997, 8134001, all exit 0).** Five judges trained, each without one fifth of the training patients. On the 60 places of the first reading they rank as well as the first judge (AUROC 0.79 to 0.88); above the limit lie 9 to 12 early places per judge, together 27 of 52 called tumour (52 %), and 1 of 150 healthy ones. So step 4 is expected to be close to the needed 50 %. Training patients: 3,255 new tumours < 20 mm measured, 1,010 (31 %, luck 5 %) already dark one scan earlier, **433 of them picked by shape (141 patients; needed: about 100)**; of 22,085 healthy places 290 (1.3 %) score as high. Step 4: 40 pictures made (20 early, 20 healthy with equal scores, median 0.91 in both groups), reading open.
+**Steps 2 and 3 (2026-12-28, jobs 8133994, 8133997, 8134001, all exit 0).** Five judges trained, each without one fifth of the training patients. On the 60 places of the first reading they rank as well as the first judge (AUROC 0.79 to 0.88); above the limit lie 9 to 12 early places per judge, together 27 of 52 called tumour (52 %), and 1 of 150 healthy ones. So step 4 is expected to be close to the needed 50 %. Training patients: 3,255 new tumours < 20 mm measured, 1,010 (31 %, luck 5 %) already dark one scan earlier, **433 of them picked by shape (141 patients; needed: about 100)**; of 22,085 healthy places 290 (1.3 %) score as high. Step 4: 40 pictures made (20 early, 20 healthy with equal scores, median 0.91 in both groups).
+
+**Step 4 result (2026-12-29, one reader: the data lead; `results/EXP-014b_reading.md`): rule met.**
+
+| 40 places on earlier scans of training patients | Looks like a tumour | Something else | Nothing |
+|---|---|---|---|
+| 20 early places picked by shape | **12 (60 %, 39 to 78)** | 7 | 1 |
+| 20 healthy places, equally suspicious for the judge | 7 (35 %) | 2 | 11 |
+
+Needed: at least 50 % and at least 20 points more than the healthy places; reached: 60 % and +25 points. **The evidence is thin:** the interval of the difference is −6 to +54 points (over patients; the rule did not ask for more). Picking by shape works better than darkness (33 % in part A). A third of the most suspicious healthy places also looked like a tumour; some may be tumours nobody outlined (not tested), and such places are rare (1.3 % of the healthy places).
+
+What step 5 would have to work with: 238 of the 433 picked places lie on scans that have a scan before them in the training pairs, 134 of them (64 scans, 46 patients) in model B's own 733 pairs. With about 60 % right labels that is roughly 80 to 140 correct new examples next to 3,293 small new tumours: a small gain at best. Proposed before any training: measure on validation patients how many new tumours model B + the judge of EXP-013 already marks one scan early (saved marks, no training); it is also the baseline step 5 has to beat. Open: the data lead's decision.
 
 Commands for steps 2 to 4 (the limit is fixed in `pick_places.sh`; the job makes no pictures when fewer than 100 places are picked):
 
