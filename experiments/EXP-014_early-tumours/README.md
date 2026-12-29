@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-014 (part A = measurement, part B = training, only if part A's rules are met) |
 | Owner | data-lead |
-| Status | part A done (rule 1 met, rule 2 not met); part B: step 1 passed, steps 2 to 4 ready to run (section 8) <!-- planned / running / done / failed / abandoned --> |
+| Status | part A done (rule 1 met, rule 2 not met); part B: steps 1 to 3 done, second blinded reading open (section 8) <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-28 / – |
 | Parent experiment | EXP-011 (model B, pairs, alignments, labels), EXP-012 (its open question) |
 | Data | CancerVerse v1 + v2 batches 1–3: consecutive scans t1 → t2 with a stored, reliable alignment, validation and test patients: 797 pairs (240 / 557), 406 of them with model B's saved marks on t1 |
@@ -104,6 +104,8 @@ Rule of step 1, written before any of the 60 places was scored: main score = 1 �
 | Darkness only | 0.61 (0.44 to 0.78) | – |
 
 Limit for picking: 0.4087. Above it lie 11 of the 30 early places, 7 of them called tumour (64 %), and none of the 30 healthy places. The 64 % is optimistic, because the limit was chosen on the same places. Check that showing the same scan twice works: on later scans of 10 validation pairs the judge separates 20 outlined tumours < 20 mm from 60 other dark spots with AUROC 0.98 (one judge of paper A: 0.70). Paper A's judges fail, so step 2 is needed.
+
+**Steps 2 and 3 (2026-12-28, jobs 8133994, 8133997, 8134001, all exit 0).** Five judges trained, each without one fifth of the training patients. On the 60 places of the first reading they rank as well as the first judge (AUROC 0.79 to 0.88); above the limit lie 9 to 12 early places per judge, together 27 of 52 called tumour (52 %), and 1 of 150 healthy ones. So step 4 is expected to be close to the needed 50 %. Training patients: 3,255 new tumours < 20 mm measured, 1,010 (31 %, luck 5 %) already dark one scan earlier, **433 of them picked by shape (141 patients; needed: about 100)**; of 22,085 healthy places 290 (1.3 %) score as high. Step 4: 40 pictures made (20 early, 20 healthy with equal scores, median 0.91 in both groups), reading open.
 
 Commands for steps 2 to 4 (the limit is fixed in `pick_places.sh`; the job makes no pictures when fewer than 100 places are picked):
 

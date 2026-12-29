@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-013 |
 | Owner | data-lead |
-| Status | done on development data; test check built and frozen, test not opened <!-- planned / running / done / failed / abandoned --> |
+| Status | done; test opened once, 2026-12-28: paper B confirmed, paper A not confirmed <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-25 / 2026-12-28 |
 | Parent experiment | EXP-007 (paper A partner), EXP-011 / EXP-012 (paper B partner) |
 | Data | Paper A: release v1.1, 673 training + validation patients. Paper B: CancerVerse follow-up pairs of EXP-011b + the clean pairs of EXP-012 |
@@ -132,6 +132,24 @@ Known weak point, accepted: in paper A the test marks and scores are averages of
 **As built (2026-12-28, before any test file was made).** (1) The regression, the pass marks and the checksums of the judges are frozen in `results/EXP-013_test_frozen_*.json` and committed before the test scans are touched. (2) Finder, judge and joining run blind: they never open a tumour map; right or wrong is decided by the shared scorer only. (3) nnU-Net alone is scored first and must repeat its known test numbers, otherwise the job stops before the joined method is scored. (4) A second run is only possible with the same frozen files. (5) Clarification: "pair AUROC" on the extra pairs is the same for both methods by design, because the judge does not decide on pairs (model B's own pair score is kept, as on the development data); the joined method can only change marks and false alarms there. The same holds for the patient decision in paper A.
 
 Tests on development cases: the blind finder gives the stored spots exactly (4 cases); the judge step repeats the stored scores (differences below 0.001, graphics card vs processor); the regression fitted on four patient groups and applied blind to the fifth repeats the stored joined scores exactly (paper B 33 pairs, 1,553 scores; paper A 12 patients, 574 scores; difference 0, all maps identical); the development path of `join.py` is unchanged (373 files identical); the complete evaluation job was rehearsed on 60 development patients and the 138 + 60 validation pairs (nnU-Net alone repeats its known numbers; both stop guards work).
+
+**Result of the test check (2026-12-28, opened once, jobs 8133260 / 61 / 66 blind, 8133962 scoring, 8133964 pictures; nnU-Net alone repeated its known numbers; main numbers recounted with separate code).** Tables: `results/EXP-013_test_summary.md`, `results/EXP-013_test_B_pairs.md`.
+
+| FROC mean, targets < 20 mm | nnU-Net alone | + finder and judge | Difference (95 % interval over patients) | Confirmed by the rule? |
+|---|---|---|---|---|
+| **Paper A (main)**, 170 patients, 78 small tumours, portal-venous nnU-Net | 0.799 | 0.815 | +0.017 (−0.017 to +0.044) | **no** |
+| Paper A, second table, 4-phase nnU-Net | 0.760 | 0.806 | +0.046 (+0.002 to +0.081) | no rule: a hint only |
+| **Paper B (main)**, 222 pairs, 674 small new tumours, model B | 0.666 | **0.749** | **+0.083 (+0.056 to +0.112)** | **yes** |
+
+| Paper B at the frozen pass marks | Model B | + judge | Difference (95 % interval) |
+|---|---|---|---|
+| New tumours found, of 744 | 541 (73 %) | 564 (76 %) | +3.1 points (+1.1 to +5.0) |
+| False alarms per pair | 0.80 | 0.84 | +0.04 (−0.10 to +0.21) |
+| Clean follow-ups with a false alarm (113) | 52 % | **37 %** | −15 points (−25 to −7) |
+| Tumour-gone follow-ups with a false alarm (48) | 65 % | 48 % | −17 points (−29 to −6) |
+| Tumours that appear in a clean liver found (355) | 55 % | 55 % | 0 (−2 to +2) |
+
+Reading: (1) paper B: the judge sorts model B's marks better; it does not find what model B never marks (0 of 100 at one false alarm per pair). It lowers the false alarms on clean livers, which EXP-012 could not do. (2) Paper A: the gain is in the expected direction but not proven. The five-model nnU-Net overlooks only 12 of 78 small test tumours (development: 65 of 263), so there is little to add, and 78 tumours are few. The second table must not replace the main one. Nothing is changed after this result.
 
 ## 9. Files
 
