@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-014 (part A = measurement, part B = training, only if part A's rules are met) |
 | Owner | data-lead |
-| Status | part A done (rule 1 met, rule 2 not met); part B: steps 1 to 4 done, rule of the second reading met; step 5 (training) not started, design open (section 8) <!-- planned / running / done / failed / abandoned --> |
+| Status | part A done (rule 1 met, rule 2 not met); part B: steps 1 to 4 done; check before step 5: the helper does not see new tumours early; closing proposed (section 8) <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-28 / – |
 | Parent experiment | EXP-011 (model B, pairs, alignments, labels), EXP-012 (its open question) |
 | Data | CancerVerse v1 + v2 batches 1–3: consecutive scans t1 → t2 with a stored, reliable alignment, validation and test patients: 797 pairs (240 / 557), 406 of them with model B's saved marks on t1 |
@@ -124,6 +124,15 @@ What step 5 would have to work with: 238 of the 433 picked places lie on scans t
 |---|---|---|
 | helper at least 4 points above luck (= half of the about 8 % a reader could recognise on validation scans: 25 % dark × 33 %) **and** interval of helper − model B above 0 (patients) | the helper is the early detector | **no training**; confirmation once on the test pairs, then EXP-014 is finished |
 | otherwise | the helper does not see them early enough | step 5 (training) is the only way left; the data lead decides, knowing that only 134 to 238 examples are usable |
+
+**Result (2026-12-29, job 8144779, 119 pairs, 0 failed; `results/EXP-014b_helper_early.md`): rule not met.**
+
+| Marks per earlier scan | Luck | Model B alone | Model B + helper | Difference (95 %, patients) |
+|---|---|---|---|---|
+| **1 (main)** | 0.6 % | 4 of 286 (1.4 %) | 5 of 286 (1.7 %) | +0.3 points (−1.6 to +2.4) |
+| 2 | 1.1 % | 11 (3.8 %) | 17 (5.9 %) | +2.1 points (−0.8 to +5.1) |
+
+Reading: when we point the judge at the right place, it finds many early places suspicious (section 8, step 3), but when it has to search the whole liver, other spots look just as suspicious. Early finding is not solved by the helper. Proposed: no training with 134 to 238 examples; close EXP-014 as a finding and take the question into the risk map (EXP-017), which predicts from the earlier scan. Open: the data lead's decision.
 
 Commands for steps 2 to 4 (the limit is fixed in `pick_places.sh`; the job makes no pictures when fewer than 100 places are picked):
 
