@@ -4,12 +4,39 @@
 |---|---|
 | ID | EXP-014 (part A = measurement, part B = training, only if part A's rules are met) |
 | Owner | data-lead |
-| Status | part A done (rule 1 met, rule 2 not met); part B: steps 1 to 4 done; check before step 5: the helper does not see new tumours early; closing proposed (section 8) <!-- planned / running / done / failed / abandoned --> |
-| Started / finished | 2026-12-28 / – |
+| Status | **closed 2026-12-29** (finding kept, no training) <!-- planned / running / done / failed / abandoned --> |
+| Started / finished | 2026-12-28 / 2026-12-29 |
 | Parent experiment | EXP-011 (model B, pairs, alignments, labels), EXP-012 (its open question) |
 | Data | CancerVerse v1 + v2 batches 1–3: consecutive scans t1 → t2 with a stored, reliable alignment, validation and test patients: 797 pairs (240 / 557), 406 of them with model B's saved marks on t1 |
 | Phases used | visibility: portal-venous on both dates; model B's marks: all phases |
 | Split evaluated | validation and test, measured only. The test pairs' saved predictions are used a third time (data lead, 2026-12-28); nothing is chosen from them |
+
+## In short (final, 2026-12-29)
+
+**"The early look": was a new tumour already visible one scan earlier, and can we find it there?** For every new tumour we looked at the same place on the scan before (median about 100 days earlier).
+
+| Question | Answer | Patients |
+|---|---|---|
+| Was the place already dark? | **31 % of the new tumours < 20 mm** (24 to 41; luck 5 %) | test, 848 tumours |
+| Did a dark place look like a tumour to a blinded reader? | 10 of 30; 0 of 30 equally dark healthy places | validation |
+| So how many could have been recognised? | roughly 1 in 10 (0.31 × 0.33) | estimate |
+| Does model B mark them early? | 5 % (27 of 599, all sizes) | test |
+| Does the helper (EXP-013) mark them early? | no: 5 of 286, model B alone 4 of 286, at one mark per scan | validation |
+| Can a judge pick early places by shape? | better than by darkness: 12 of 20 looked like a tumour, but also 7 of 20 equally suspicious healthy places (+25 points, −6 to +54) | training, second reading |
+
+**Conclusion:** many new tumours leave a trace one scan earlier, and about one in ten could be recognised there, but none of our methods finds them when it has to search the whole liver. We report this as a finding; no model was trained.
+
+**What we learned**
+
+1. **Knowing where to look is not the same as finding.** At the known place the judge gave 13 % of all new small tumours a high score one scan early (healthy places 1.3 %); searching the whole liver, too many other spots score as high.
+2. **Shape tells more than darkness** (60 % against 33 % called tumour), but a third of the most suspicious healthy places also look like tumours. Some may be tumours nobody outlined (not tested).
+3. **Good early examples are rare:** 433 places picked, only 134 to 238 usable for model B, about 60 % of them right. Too few to train a detector.
+4. **A judge must never score scans it was trained on:** 57 % of the earlier scans had been in its training as later scans, where an early tumour without an outline counts as "nothing". Five judges, each without one fifth of the patients, solved this.
+5. **Rules written before each step kept us honest:** rule 2 of part A stopped a training in which two of three labels would have been wrong.
+
+**What we may say:** 31 % of the new small tumours were already dark one scan earlier. **What we may not say:** that they were visible tumours, or that our method finds them early. **Limits:** one reader who is not a radiologist, 60 + 40 pictures, one data source, portal-venous scans, a dark place can have other causes.
+
+**What the risk map (EXP-017) can reuse:** the look-back measurements of all splits (`measure/`, `measure_train/`), the 433 picked places with their scores (`partB/picked.csv`), the five fair judges (`checkpoints/EXP-014/judges/`), both readings with their answers, and the comparison at equal numbers of marks (`helper_early.py`). Lesson for its design: judge it by searching the whole liver, never at known places.
 
 ## 1. Question and hypothesis
 
@@ -132,7 +159,7 @@ What step 5 would have to work with: 238 of the 433 picked places lie on scans t
 | **1 (main)** | 0.6 % | 4 of 286 (1.4 %) | 5 of 286 (1.7 %) | +0.3 points (−1.6 to +2.4) |
 | 2 | 1.1 % | 11 (3.8 %) | 17 (5.9 %) | +2.1 points (−0.8 to +5.1) |
 
-Reading: when we point the judge at the right place, it finds many early places suspicious (section 8, step 3), but when it has to search the whole liver, other spots look just as suspicious. Early finding is not solved by the helper. Proposed: no training with 134 to 238 examples; close EXP-014 as a finding and take the question into the risk map (EXP-017), which predicts from the earlier scan. Open: the data lead's decision.
+Reading: when we point the judge at the right place, it finds many early places suspicious (section 8, step 3), but when it has to search the whole liver, other spots look just as suspicious. Early finding is not solved by the helper. No training with 134 to 238 examples: EXP-014 is closed as a finding (data lead, 2026-12-29); the question goes into the risk map (EXP-017), which predicts from the earlier scan.
 
 Commands for steps 2 to 4 (the limit is fixed in `pick_places.sh`; the job makes no pictures when fewer than 100 places are picked):
 
