@@ -116,7 +116,14 @@ Limit for picking: 0.4087. Above it lie 11 of the 30 early places, 7 of them cal
 
 Needed: at least 50 % and at least 20 points more than the healthy places; reached: 60 % and +25 points. **The evidence is thin:** the interval of the difference is −6 to +54 points (over patients; the rule did not ask for more). Picking by shape works better than darkness (33 % in part A). A third of the most suspicious healthy places also looked like a tumour; some may be tumours nobody outlined (not tested), and such places are rare (1.3 % of the healthy places).
 
-What step 5 would have to work with: 238 of the 433 picked places lie on scans that have a scan before them in the training pairs, 134 of them (64 scans, 46 patients) in model B's own 733 pairs. With about 60 % right labels that is roughly 80 to 140 correct new examples next to 3,293 small new tumours: a small gain at best. Proposed before any training: measure on validation patients how many new tumours model B + the judge of EXP-013 already marks one scan early (saved marks, no training); it is also the baseline step 5 has to beat. Open: the data lead's decision.
+What step 5 would have to work with: 238 of the 433 picked places lie on scans that have a scan before them in the training pairs, 134 of them (64 scans, 46 patients) in model B's own 733 pairs. With about 60 % right labels that is roughly 80 to 140 correct new examples next to 3,293 small new tumours: a small gain at best. Proposed before any training: measure on validation patients how many new tumours model B + the judge of EXP-013 already marks one scan early (saved marks, no training); it is also the baseline step 5 has to beat. **Decided by the data lead (2026-12-29): check first.**
+
+**Check before step 5: does model B + helper already see new tumours one scan early? (rule written 2026-12-29, before the measurement)** Validation pairs only (119 pairs whose earlier scan was scored, 30 patients, 319 new tumours, 286 of them < 20 mm); saved marks, no training. A new tumour counts as seen early when a mark on the earlier scan that touches no outline there lies within 3 mm of it. Both methods are compared at the same number of such marks per scan. Main measure: share of the new tumours < 20 mm seen early at 1 mark per scan.
+
+| Result | Reading | Next |
+|---|---|---|
+| helper at least 4 points above luck (= half of the about 8 % a reader could recognise on validation scans: 25 % dark × 33 %) **and** interval of helper − model B above 0 (patients) | the helper is the early detector | **no training**; confirmation once on the test pairs, then EXP-014 is finished |
+| otherwise | the helper does not see them early enough | step 5 (training) is the only way left; the data lead decides, knowing that only 134 to 238 examples are usable |
 
 Commands for steps 2 to 4 (the limit is fixed in `pick_places.sh`; the job makes no pictures when fewer than 100 places are picked):
 

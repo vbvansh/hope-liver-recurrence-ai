@@ -3,6 +3,8 @@
 #   qsub -t 1-50 experiments/EXP-014_early-tumours/measure.sh
 # Part B, step 3 (1,177 pairs of training patients, darkness only, ~59 pairs per task, ~5-10 min; output measure_train/):
 #   qsub -N hope_e14_mtrain -t 1-20 experiments/EXP-014_early-tumours/measure.sh --train
+# Check before step 5 (119 validation pairs, marks of model B + helper, ~10 min; output measure_helper/):
+#   qsub -N hope_e14_helper -t 1-10 experiments/EXP-014_early-tumours/measure.sh --helper
 # A task that failed can be submitted again WITH THE SAME RANGE (the pairs of a task depend on it).
 #$ -S /bin/bash
 #$ -N hope_e14_measure

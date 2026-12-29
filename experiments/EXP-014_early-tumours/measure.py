@@ -11,6 +11,8 @@ For a patient's consecutive scans t1 -> t2 with a stored alignment (EXP-011a), v
            there (3 mm)? Luck = 30 random liver places of t1 with the marks' sizes, carried in the same way.
 With --train (part B, step 3): the same darkness measure for the TRAINING patients (the pairs EXP-013's paper-B judge was
 trained on), no marks; default output <HOPE_ROOT>/outputs/experiments/EXP-014/measure_train/.
+With --helper (check before step 5, 29 Dec 2026): only the marks part, VALIDATION pairs only, with the marks of model B + helper
+(EXP-013's finder and judge, saved in EXP-013/B_clean) instead of model B's; output .../EXP-014/measure_helper/.
 The model never sees t2 for this: its marks on t1 were made from t0 and t1 only.
 Check per pair: t1's outlines carried by this code must equal the stored carried outlines (Dice >= 0.99, else the pair fails).
 
@@ -108,7 +110,7 @@ def visibility(pr, lab, ins, adir, scan2, sizes, rng):
     return T, H
 
 
-def carry(itk, pr, cand_dir, first, scores, lab2, ins2, adir, scan1, scan2, rng):
+def carry(itk, pr, cand_dir, first, scores, lab2, ins2, adir, scan1, scan2, rng, least=MIN_SCORE):
     """Model B's free marks and random places of t1 on t2: rows, and per new t2 tumour the best mark score there."""
     ref = sitk.ReadImage(scan1 + "liver.nii.gz", sitk.sitkUInt8)
     liver = sitk.GetArrayFromImage(ref) > 0
@@ -118,7 +120,7 @@ def carry(itk, pr, cand_dir, first, scores, lab2, ins2, adir, scan1, scan2, rng)
     cand = read(os.path.join(cand_dir, first + "_candidates.nii.gz"))
     ids, meta, k, radii = np.zeros(liver.shape, np.uint16), {}, 0, []
     for i, b in enumerate(nd.find_objects(cand), 1):
-        if b is None or scores.get(i, 0) < MIN_SCORE:
+        if b is None or scores.get(i, 0) < least:
             continue
         m = cand[b] == i
         if near[b][m].any():
@@ -189,7 +191,7 @@ def work_train(P):
     return out
 
 
-def work(P):
+def work(P, helper=False):
     """Every aligned t1 -> t2 pair of validation / test patients, and the scored pair t0 -> t1 before it (if any)."""
     E = os.path.join(P, "outputs", "experiments")
     p = pd.read_csv(os.path.join(E, "EXP-011a", "pairs", "pairs.csv"))
@@ -198,7 +200,8 @@ def work(P):
     p = p[[os.path.exists(os.path.join(adir, i, "bspline.txt")) and os.path.exists(os.path.join(adir, i, "prior_instances_on_current.nii.gz")) for i in p.pair_id]]
     C11, C12 = (os.path.join(E, x, "eval", "views", "candidates", "EXP-011b-B") for x in ("EXP-011b", "EXP-012"))
     src = {}
-    for folder in (os.path.join(C12, "new_valall"), os.path.join(C11, "new_test"), os.path.join(C11, "new_extra")):
+    marks = [os.path.join(E, "EXP-013", "B_clean", "cand", "joined_noown")] if helper else [os.path.join(C12, "new_valall"), os.path.join(C11, "new_test"), os.path.join(C11, "new_extra")]
+    for folder in marks:
         for r in csv.DictReader(open(os.path.join(folder, "patient_scores.csv"))):
             src[r["case_id"]] = folder
     everything = pd.read_csv(os.path.join(E, "EXP-011a", "pairs", "pairs.csv")).set_index("pair_id")
@@ -216,7 +219,8 @@ def work(P):
         m = next((os.path.join(d, r.pair_id) for d in maps if os.path.exists(os.path.join(d, r.pair_id, "lesion_label.nii.gz"))), None)
         if m is None or lp.get(r.pair_id, False):
             continue
-        out.append((r, m, first.get(r.prior_scan), src))
+        if not helper or (r.split == "val" and r.prior_scan in first):
+            out.append((r, m, first.get(r.prior_scan), src))
     return out
 
 
@@ -225,15 +229,16 @@ def main():
     ap.add_argument("--project", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "others")))
     ap.add_argument("--out", default=None)
     ap.add_argument("--train", action="store_true", help="part B: training patients, darkness only")
+    ap.add_argument("--helper", action="store_true", help="marks of model B + helper on validation pairs, no darkness")
     ap.add_argument("--task", type=int, default=1)
     ap.add_argument("--tasks", type=int, default=1)
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
     P = a.project
     E = os.path.join(P, "outputs", "experiments")
-    out = a.out or os.path.join(E, "EXP-014", "measure_train" if a.train else "measure")
+    out = a.out or os.path.join(E, "EXP-014", "measure_train" if a.train else "measure_helper" if a.helper else "measure")
     os.makedirs(out, exist_ok=True)
-    todo = work_train(P) if a.train else work(P)
+    todo = work_train(P) if a.train else work(P, a.helper)
     if a.task == 1:
         print("pairs in all: %d (training %d, validation %d, test %d), with a scored scan before: %d" % (
             len(todo), sum(t[0].split == "train" for t in todo), sum(t[0].split == "val" for t in todo), sum(t[0].split == "test" for t in todo), sum(bool(t[2]) for t in todo)))
@@ -259,7 +264,7 @@ def main():
             s = L[pr.version].loc[[pr.current_scan]] if pr.current_scan in L[pr.version].index else L[pr.version].iloc[:0]
             sizes = {int(k): (d, q) for k, d, q in zip(s.lesion_id, s.inplane_max_diameter_mm, s.size_stratum)}
             T, H, M, best = [], [], [], None
-            if pr.prior_phase == pr.current_phase == PV and os.path.exists(adir + "prior_on_current.nii.gz"):
+            if not a.helper and pr.prior_phase == pr.current_phase == PV and os.path.exists(adir + "prior_on_current.nii.gz"):
                 T, H = visibility(pr, lab, ins, adir, scan2, sizes, rng)
             else:
                 T = [[i, *sizes.get(int(i), ("", "")), "", "", "", "", ""] for i in np.unique(ins[lab == 1]) if i]
@@ -269,7 +274,7 @@ def main():
                     cache[folder] = {}
                     for r in csv.DictReader(open(os.path.join(folder, "scores.csv"))):
                         cache[folder].setdefault(r["case_id"], {})[int(r["candidate_id"])] = float(r["score"])
-                M, best = carry(itk, pr, folder, first, cache[folder].get(first, {}), lab, ins, adir, scan1, scan2, rng)
+                M, best = carry(itk, pr, folder, first, cache[folder].get(first, {}), lab, ins, adir, scan1, scan2, rng, 0.01 if a.helper else MIN_SCORE)
             n_new = len(T)
             W["tumours"].writerows([[pr.pair_id, pr.version, pr.patient, pr.split, pr.set, pr.gap_days, *t, bool(first), "" if best is None else best.get(int(t[0]), 0.0)] for t in T])
             W["places"].writerows([[pr.pair_id, pr.patient, pr.split, *h] for h in H])
