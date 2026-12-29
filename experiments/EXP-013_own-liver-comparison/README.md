@@ -4,13 +4,26 @@
 |---|---|
 | ID | EXP-013 |
 | Owner | data-lead |
-| Status | done; test opened once, 2026-12-28: paper B confirmed, paper A not confirmed <!-- planned / running / done / failed / abandoned --> |
+| Status | **closed 2026-12-29**; test opened once, 2026-12-28: paper B confirmed, paper A not confirmed <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-25 / 2026-12-28 |
 | Parent experiment | EXP-007 (paper A partner), EXP-011 / EXP-012 (paper B partner) |
 | Data | Paper A: release v1.1, 673 training + validation patients. Paper B: CancerVerse follow-up pairs of EXP-011b + the clean pairs of EXP-012 |
 | Phases used | portal-venous |
-| Split evaluated | development data only: A five-fold cross-validation (EXP-007's patient groups), B validation pairs. **No test data in this experiment** |
+| Split evaluated | sections 1 to 7: development data only (A five-fold cross-validation, EXP-007's patient groups; B validation pairs). Section 8: the test patients, opened once with everything fixed before |
 | Code commit | see git log of this folder |
+
+## In short (final, 2026-12-29)
+
+**"The helper": a second reader for nnU-Net.** nnU-Net misses many small tumours. A finder without training marks dark spots in the liver, a small network (the judge) decides "tumour or not", and its opinion is combined with nnU-Net's marks.
+
+| Test patients (opened once) | nnU-Net alone | With the helper | Difference (95 % interval) | Conclusion |
+|---|---|---|---|---|
+| **Two scans (paper B)**, 222 pairs: FROC mean, new tumours < 20 mm | 0.666 | **0.749** | +0.083 (+0.056 to +0.112) | **it works** |
+| new tumours found, of 744 | 541 | 564 | +3.1 points (+1.1 to +5.0) | |
+| clean follow-ups with a false alarm, of 113 | 59 (52 %) | 42 (37 %) | −15 points (−25 to −7) | |
+| **One scan (paper A)**, 170 patients: FROC mean, tumours < 20 mm | 0.799 | 0.815 | +0.017 (−0.017 to +0.044) | **not proven** |
+
+What we may say: a second, independent judge makes the detection of new tumours on follow-up scans better, mainly by sorting nnU-Net's marks, and lowers the false alarms on clean livers. What we may not say: that comparing with the patient's own liver is the reason (the same network without it is as good), that the helper finds what nnU-Net never marks on follow-ups (0 of 100 at one false alarm per pair), or that it helps on single scans. Limit: one training of the follow-up judge; a second one is advisable before the paper is written.
 
 ## 1. Question and hypothesis
 
@@ -108,7 +121,7 @@ Development data only (A: 673 patients cross-validated; B: 138 validation pairs)
 
 At nnU-Net's own strict pass mark in paper A (0.17 false alarms per scan) nothing is gained (151 vs 151). Pictures: `outputs/experiments/EXP-013/pictures/` (paperA_never_marked: 21 now found, 44 still missed, 60 new false alarms; paperB_validation).
 
-## 7. What we learned
+## 7. What we learned (from the development data; the test result is in section 8)
 
 (1) A second, independent detector adds small tumours that nnU-Net overlooks (paper A: a third of the never-marked ones at one false alarm per scan), and it sorts model B's marks better (paper B). (2) **The own-liver comparison is not the reason**: the same network without the healthy pieces is just as good, so "the patient is their own control" cannot be claimed. Possible reason, not tested: the 64 mm wide cube around a spot already shows the patient's own liver. (3) In paper B the finder reaches too few of the never-marked tumours; the gain is ranking. (4) Limits: development data, one training per judge, finder settings and ball size chosen on development cases.
 
