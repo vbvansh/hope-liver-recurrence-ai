@@ -7,7 +7,7 @@
 | Status | **planned: rules proposed 2026-12-30, waiting for the data lead's yes; no code, no training yet** <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-30 / – |
 | Parent experiment | EXP-011 (model B = nnU-Net on both scans), EXP-013 (the helper = finder + judge), EXP-015 (where small new tumours are lost) |
-| Data | Round 2 = all five CancerVerse batches, portal-venous scan pairs with a reliable alignment; pre-training: all usable scans of the training patients (5,791 scans, 2,243 patients), any contrast phase |
+| Data | Round 2 = all five CancerVerse batches, portal-venous scan pairs with a reliable alignment: 1,685 training pairs (670 patients, 5,697 new tumours, 4,988 of them < 20 mm), 263 validation pairs (107 patients, 727 new tumours, 630 < 20 mm); pre-training: all usable scans of the training patients (5,791 scans, 2,243 patients), any contrast phase |
 | Phases used | portal-venous on both dates (pre-training: all) |
 | Split evaluated | validation only. **The untouched test pairs of batches 4–5 stay closed** |
 | Code commit | – |
