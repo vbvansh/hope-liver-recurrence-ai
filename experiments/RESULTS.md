@@ -4,6 +4,8 @@ One line per experiment, in simple words. Exact numbers with intervals: `tracker
 
 **How to read the score:** FROC mean = share of tumours found, averaged over 1/8 to 8 false alarms per scan. 1.0 is perfect. "Small" = under 20 mm.
 
+**Names:** nnU-Net = the standard network; model A = nnU-Net on the later scan, model B = nnU-Net on both scans; judge = our own small network of EXP-013 (not nnU-Net) that says "tumour or not" for one spot; finder = marks dark spots, no training; helper = finder + judge.
+
 **Since 30 Dec 2026 the work goes into paper B only (new liver tumours on follow-up scans).** EXP-011 to EXP-015 use CancerVerse batches 1 to 3 (round 1); from EXP-016 on all five batches (round 2).
 
 ## One visit (paper A), test set of 170 patients, 257 tumours, 78 of them small
@@ -18,7 +20,7 @@ One line per experiment, in simple words. Exact numbers with intervals: `tracker
 | EXP-006 | Does extra practice on small tumours help? | 0.707 / 0.844 | 0.980 | no |
 | **EXP-007a** | The baseline, trained 5 times (4 phases) | **0.760 / 0.869** | 0.973 | **reference for paper A** |
 | EXP-008b | Does training with CancerVerse scans help? | 0.696 / 0.790 | 0.906 | better on CancerVerse (all tumours 0.325 → 0.551), worse on our own data |
-| EXP-009a | One model finds, another judges | 0.773 / 0.848 | 0.968 | not better than the 4-phase model alone |
+| EXP-009a | One nnU-Net finds, a second nnU-Net scores (the only place where an nnU-Net was called "judge") | 0.773 / 0.848 | 0.968 | not better than the 4-phase model alone |
 | EXP-010 | Fair comparison with the teammate's method | – | – | on hold |
 
 ## Follow-up scans (paper B), test: 222 scan pairs, 744 new tumours, 674 of them small
@@ -37,6 +39,7 @@ One line per experiment, in simple words. Exact numbers with intervals: `tracker
 | **EXP-013** | Does a detector that is not nnU-Net (blob finder + small judge network) add tumours nnU-Net overlooks? | **yes, on development data.** Small tumours: paper A 0.693 → 0.752, paper B 0.612 → 0.693. But comparing with the patient's own liver is not the reason: without it the result is the same. **Test (opened once, 28 Dec): paper B confirmed, 0.666 → 0.749 (+0.083, +0.056 to +0.112), clean follow-ups with a false alarm 52 → 37 %; paper A not confirmed, 0.799 → 0.815 (+0.017, −0.017 to +0.044)** |
 | EXP-014 | "The early look": were new tumours already visible one scan earlier, and can they be found there? | **closed 29 Dec 2026, a finding, no training.** 31 % of the new small tumours were already dark one scan earlier (test; luck 5 %), about 1 in 10 could have been recognised (blinded reading). But neither model B (5 %) nor the helper finds them when searching the whole liver, and good examples are too few to train on. The question goes on in the risk map (EXP-017) |
 | EXP-015 | "Expect, then compare": does it help to first guess the later scan and then look for surprises (the idea of a world model)? | **no** (validation, 30 Dec 2026). A new tumour is a surprise (0.94), but the trained judge already knows it (0.99): with surprise 0.691, with plain difference 0.691. Useful by-products: the helper is stable over six more trainings (0.684 to 0.698), and most missed small tumours are lost in the search, not in the judging |
+| EXP-016 | "The searcher": can our own two-scan detector (not nnU-Net), which first learns from our scans without labels, find small new tumours the best method misses? | **planned** (30 Dec 2026): rules written, nothing built yet |
 
 ## Where the files are
 
