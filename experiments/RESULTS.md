@@ -4,6 +4,8 @@ One line per experiment, in simple words. Exact numbers with intervals: `tracker
 
 **How to read the score:** FROC mean = share of tumours found, averaged over 1/8 to 8 false alarms per scan. 1.0 is perfect. "Small" = under 20 mm.
 
+**Since 30 Dec 2026 the work goes into paper B only (new liver tumours on follow-up scans).** EXP-011 to EXP-015 use CancerVerse batches 1 to 3 (round 1); from EXP-016 on all five batches (round 2).
+
 ## One visit (paper A), test set of 170 patients, 257 tumours, 78 of them small
 
 | ID | Question | Test: small / all | Patients with vs without cancer (AUROC) | Answer |
