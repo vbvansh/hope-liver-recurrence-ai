@@ -4,13 +4,13 @@
 |---|---|
 | ID | EXP-015 |
 | Owner | data-lead |
-| Status | planned: small go / no-go test ready to run <!-- planned / running / done / failed / abandoned --> |
-| Started / finished | 2026-12-29 / – |
+| Status | **done 2026-12-30: no go** (both rules not met) <!-- planned / running / done / failed / abandoned --> |
+| Started / finished | 2026-12-29 / 2026-12-30 |
 | Parent experiment | EXP-013 (finder, stored spots, judge without own liver, joining with nnU-Net), EXP-011 (model B) |
 | Data | CancerVerse v1 + v2 batches 1–3, portal-venous scan pairs: 1,177 training pairs (455 patients), 138 validation pairs + 60 clean ones (81 patients); EXP-013's stored files, no new data |
 | Phases used | portal-venous on both dates |
 | Split evaluated | validation only. **No test data in this experiment** |
-| Code commit | see git log of this folder |
+| Code commit | see git log of this folder; jobs 8145042 (smoke), 8145043 (predictors), 8145044 (judges), 8145045 (evaluation), all exit 0 |
 
 ## 1. Question and hypothesis
 
@@ -69,15 +69,37 @@ Known limits: portal-venous pairs only; alignment errors also surprise; the find
 
 ## 6. Results
 
-–
+Validation only; full page `results/EXP-015_summary.md`; question 1 recounted with separate code (identical). The four predictors are well calibrated on patients they have not seen (spread of the surprise 0.99 to 1.00).
+
+**Question 1: is a new tumour a surprise? Rule 1 not met.**
+
+| Score of a spot, no tumour labels used in the prediction | New tumour against nothing (AUROC) | New against old tumour |
+|---|---|---|
+| Surprise (with the earlier scan) | 0.944 | **0.840** |
+| Surprise without the earlier scan | **0.954** | 0.541 |
+| Plain difference of the two scans | 0.790 | 0.750 |
+| For comparison: the trained judges | 0.994 to 0.995 | 0.922 to 0.927 |
+
+Against the plain difference +0.153 (+0.088 to +0.248): yes. Against the surprise without the earlier scan −0.010 (−0.028 to +0.004): no.
+
+**Question 2: does the expectation add to the best method? Rule 2 not met.**
+
+| FROC mean < 20 mm, 138 pairs | Seed 1 | Seed 2 | Seed 3 | Mean |
+|---|---|---|---|---|
+| Judge with surprise (expect) | 0.687 | 0.694 | 0.691 | 0.691 |
+| Judge with plain difference (compare) | 0.691 | 0.684 | 0.698 | 0.691 |
+| EXP-013's helper | | | | 0.6925 |
+| Model B alone | | | | 0.6115 |
+
+Expect − compare −0.0004 (−0.009 to +0.009).
 
 ## 7. What we learned
 
-–
+(1) A new tumour is a surprise, but mostly because it does not fit its surroundings on the SAME scan; the patient's earlier scan is not needed for that. (2) The earlier scan has one job: telling new from old (0.840 against 0.541). (3) The trained judge already knows both and is better at both, so the surprise adds nothing. (4) **The helper is stable:** six new trainings with one more input channel give 0.684 to 0.698, the original 0.6925. (5) **The judge is no longer the bottleneck, the search is.** At one false alarm per pair the best method misses 95 of 360 small new tumours; model B never marks 76 of these, and the finder reaches only 30 of the 76, so 46 are never looked at by anyone. 49 of the 76 are < 10 mm. More work on judging cannot find them.
 
 ## 8. Next step
 
-–
+By the rule of section 5: no full model. EXP-016 (own pre-training) next; proposed change because of lesson 5: pre-train a **searcher** that looks at the whole liver instead of the judge; first measure = how many of the 76 never-marked small tumours it reaches at the same number of spots. The data lead decides.
 
 ## 9. Files
 
