@@ -9,7 +9,8 @@
   train     crops of 96 mm: 55 % around a new tumour, 15 % around an old one, 15 % at a place where cancer is gone, 15 % anywhere in
             the liver. Losses: centre points (focal; every tumour counts the same, whatever its size), radius, rough outline. Unsure
             tumours and tumours whose centre lies outside the crop are left out. The last scan and the map are moved by up to 3 mm
-            against the new scan (alignment is never perfect). --no-map: the map is empty. --start: encoder from the practice.
+            against the new scan (alignment is never perfect); crops are flipped, turned (up to 15 degrees), made smaller or larger
+            (0.85 to 1.15), brighter or darker, and noise is added, all against learning by heart. AdamW, weight decay 0.03. --no-map: the map is empty. --start: encoder from the practice.
             Every 1,000 steps the loss on fixed crops of validation AND of training patients is logged (log.csv): the gap between
             the two shows overfitting. Last weights (moving average) are used; nothing is chosen on validation here.
   predict   whole scans in overlapping windows; peaks of the "new tumour" map = marks with a score; each mark gets the rough outline
@@ -208,6 +209,34 @@ def losses(points, outline, x):
     return point, size, ce + dice
 
 
+def turn(x, angle=15.0, size=0.15, part=0.7):
+    """Small random rotations (up to 15 degrees around every axis) and size changes (0.85 to 1.15) of whole crops, for 70 % of them:
+    scans linear, map and labels nearest voxel; the centres are moved by the same rule and the radii change with the size."""
+    n, dev = x.shape[-1], x.device
+    a = (2 * torch.rand(len(x), 3, device=dev) - 1) * math.radians(angle)
+    s = 1 + (2 * torch.rand(len(x), device=dev) - 1) * size
+    keep = torch.rand(len(x), device=dev) >= part
+    a[keep], s[keep] = 0.0, 1.0
+    c, d, o, i = a.cos(), a.sin(), torch.zeros(len(x), device=dev), torch.ones(len(x), device=dev)
+    rx = torch.stack([i, o, o, o, c[:, 0], -d[:, 0], o, d[:, 0], c[:, 0]], 1).view(-1, 3, 3)
+    ry = torch.stack([c[:, 1], o, d[:, 1], o, i, o, -d[:, 1], o, c[:, 1]], 1).view(-1, 3, 3)
+    rz = torch.stack([c[:, 2], -d[:, 2], o, d[:, 2], c[:, 2], o, o, o, i], 1).view(-1, 3, 3)
+    m = rz @ ry @ rx                                                # new place (x, y, z) -> old place = m * new / s
+    grid = F.affine_grid(torch.cat([m / s[:, None, None], torch.zeros(len(x), 3, 1, device=dev)], 2), (len(x), 1, n, n, n), align_corners=False)
+    out = torch.zeros_like(x)
+    out[:, :2] = F.grid_sample(x[:, :2], grid, mode="bilinear", padding_mode="zeros", align_corners=False)
+    out[:, 2:4] = F.grid_sample(x[:, 2:4], grid, mode="nearest", padding_mode="zeros", align_corners=False)
+    w = (x[:, 4] != 0).nonzero()
+    if len(w):
+        old = (2 * w[:, [3, 2, 1]].float() + 1) / n - 1               # (x, y, z) in -1..1
+        new = torch.einsum("kji,kj->ki", m[w[:, 0]], old) * s[w[:, 0], None]
+        q = (((new + 1) * n - 1) / 2).round().long()[:, [2, 1, 0]]
+        ok = ((q >= 0) & (q < n)).all(1)
+        b, q, v = w[ok, 0], q[ok], x[w[:, 0], 4, w[:, 1], w[:, 2], w[:, 3]][ok] * s[w[ok, 0]]
+        out[b, 4, q[:, 0], q[:, 1], q[:, 2]] = v
+    return out
+
+
 def feed(x, no_map):
     m = x[:, 2:3]
     memory = torch.cat([m == 1, m == 2], 1).float()
@@ -300,7 +329,8 @@ def train(a, dev):
     json.dump({k: str(v) for k, v in vars(a).items()}, open(os.path.join(os.makedirs(a.out, exist_ok=True) or a.out, "settings.json"), "w"), indent=1)
 
     def step_loss(m, x):
-        x = x.float()
+        with torch.autocast(dev.type, enabled=False):
+            x = turn(x.float())
         g = 1 + 0.1 * torch.randn(len(x), 2, 1, 1, 1, device=x.device)
         n, l, mem = feed(x, a.no_map)
         n = n * g[:, :1] + 0.1 * torch.randn(len(x), 1, 1, 1, 1, device=x.device) + 0.08 * torch.rand(1, device=x.device) * torch.randn_like(n)

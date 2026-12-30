@@ -41,7 +41,7 @@ Encoder + decoder, because the answer must say where. Not nnU-Net.
 |---|---|---|
 | 1 | Memory maps of all pairs (`memory_map.py`, `memory.sh`): 385 missing alignments in the histories first | **done 2026-12-30** (jobs 8151963, 8151964): 377 of 385 links aligned; all 2,436 used pairs have a map, 26 with an incomplete history (before: 434), recurrence pairs 3 of 254 (before: 85); 194 recurrence pairs have a place that is gone |
 | 2 | nnU-Net on both scans, trained again on all batches, **with and without the memory map**: the new reference, and the first answer to question 1 | next |
-| 3 | **New model** (`network.py`, `new_model.py`, 41.6 M weights): practice, then training on all new tumours; with / without map, with / without practice; three seeds each later | code tested in miniature (centres stay on their tumours in 67 of 67 cases after turning and moving; a perfect answer hits 8 of 8 tumours; practice, training, continuing, prediction and scoring run); GPU smoke test next |
+| 3 | **New model** (`network.py`, `new_model.py`, 41.6 M weights): practice, then training on all new tumours; with / without map, with / without practice; three seeds each later | code tested in miniature (centres stay on their tumours in 67 of 67 cases after turning and moving; a perfect answer hits 8 of 8 tumours; practice, training, continuing, prediction and scoring run); **GPU smoke test passed 2026-12-30 (job 8152054, A100)**; cache 8152053 complete (2,436 pairs) |
 | 4 | Spot checker trained again; published methods: Difference Weighting, SimU-Net, Auto-MBT, LiFE-Net | in parallel |
 
 The check of 30 Dec ("step 0": spot checker at the 46 places nobody looked at) is dropped: it was meant to decide whether to build, and that is decided.
@@ -64,6 +64,18 @@ qsub -N hope_run_nn    -hold_jid hope_r2_prep -l h_rt=48:00:00 -l 'gpu=true,gpu_
 qsub -N hope_run_nnmap -hold_jid hope_r2_prep -l h_rt=48:00:00 -l 'gpu=true,gpu_type=a6000|a40|l40s|rtx6000ada|rtx8000|a100|a100_80|h100' experiments/nnunet_run.sh EXP-016-nnunet-map nnUNetResEncUNetMPlans nnUNetTrainer 522
 qsub -hold_jid hope_run_nn,hope_run_nnmap experiments/EXP-016_searcher/evaluate.sh memory-map_nnunet "EXP-016-nnunet:521=nnU-Net, both scans" "EXP-016-nnunet-map:522=nnU-Net, both scans + memory map"
 ```
+
+### Training settings and audit (2026-12-30, 20:00, before the training started)
+
+| | New model | nnU-Net (all runs) |
+|---|---|---|
+| Optimiser | AdamW, learning rate 3e-4, 500 steps warm-up, cosine to 0 | SGD with momentum 0.99, 0.01 falling to 0 |
+| Against overfitting | weight decay 0.03, moving average of the weights, flips, turns up to 15 degrees, size 0.85 to 1.15, brightness, noise, last scan moved by up to 3 mm | weight decay 3e-5, nnU-Net's standard variations |
+| Length | 60,000 steps of 6 crops | 1,000 epochs of 250 steps of 2 crops |
+| Watched | loss on fixed crops of known and of unseen patients every 1,000 steps (`log.csv`) | training and validation loss every epoch |
+
+Checked from the files: no patient in two groups (also by the hospital's patient id of every scan), practice scans from training patients only, the memory map uses earlier scans only, both nnU-Net datasets hold the same pairs. Turns and size changes were added after this audit (before: flips and quarter turns only); 50 of 50 centres stay on their tumours.
+**Fairness to state in the paper:** the memory map comes from the outlines of the earlier scans drawn by people; methods without the map do not get this information. Therefore nnU-Net is trained with the map too, and the map has to be tried with outlines found by an AI as well.
 
 ## 5. Evaluation (written 2026-12-30, before any training)
 
