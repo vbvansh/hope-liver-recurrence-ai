@@ -26,6 +26,8 @@ current tumours with --positive 1,2), summary.md (counts only). Rerunning recomp
 The v2 outline reviews (decisions.csv per batch) are applied to both scans' maps here as well (ignored outline ->
 class 3, id 0), so pairs aligned before their batch's review was applied, or labelled before the relabel job, are
 still labelled with the reviewed outlines.
+Pairs of the sets gone and clean (round 2; the later scan was reviewed, no liver tumour, so it has no tumour files) get
+all-zero maps on the scan's grid, as in make_extra_tests.py.
 
 Usage: python -I label_tumours.py [--only V1-00012 ...] [--out <dir>]
 """
@@ -34,6 +36,7 @@ import csv
 import glob
 import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pandas as pd
@@ -82,8 +85,15 @@ def label_pair(pr, qc, call, project, aligned, out_maps, les, ignored=None):
     ignored = ignored or {}
     cdir = os.path.join(project, "processed", "cancerverse_%s" % pr.version, "cases", pr.current_scan)
     adir = os.path.join(aligned, pr.pair_id)
-    ref = sitk.ReadImage(os.path.join(cdir, "lesion_instances.nii.gz"))
-    cur_ins, cur_lab = sitk.GetArrayFromImage(ref), arr(os.path.join(cdir, "lesion_label.nii.gz"))
+    counted = les[(les.case_id == pr.current_scan) & les.in_release]
+    if os.path.exists(os.path.join(cdir, "lesion_instances.nii.gz")):
+        ref = sitk.ReadImage(os.path.join(cdir, "lesion_instances.nii.gz"))
+        cur_ins, cur_lab = sitk.GetArrayFromImage(ref), arr(os.path.join(cdir, "lesion_label.nii.gz"))
+    else:                                                   # tumour gone / clean: the later scan has no tumour files
+        if pr.set not in ("gone", "clean") or len(counted):
+            sys.exit("STOP: no tumour map although the later scan of a '%s' pair should have one" % pr.set)
+        ref = sitk.ReadImage(os.path.join(cdir, "image.nii.gz"))
+        cur_ins, cur_lab = (np.zeros(ref.GetSize()[::-1], t) for t in (np.uint16, np.uint8))
     pri_ins, pri_lab = arr(os.path.join(adir, "prior_instances_on_current.nii.gz")), arr(os.path.join(adir, "prior_label_on_current.nii.gz"))
     apply_review(cur_ins, cur_lab, ignored.get(pr.current_scan))
     apply_review(pri_ins, pri_lab, ignored.get(pr.prior_scan))
@@ -94,7 +104,6 @@ def label_pair(pr, qc, call, project, aligned, out_maps, les, ignored=None):
     pri_ids, pri_n = np.unique(pri_ins[pri_ins > 0], return_counts=True)
     pri_size = dict(zip(pri_ids.tolist(), pri_n.tolist()))
     rows, out_lab, out_ins, matched = [], np.where(cur_lab == 3, 3, 0).astype(np.uint8), np.zeros(cur_ins.shape, np.uint16), set()
-    counted = les[(les.case_id == pr.current_scan) & les.in_release]
     for _, t in counted.iterrows():
         m = cur_ins == int(t.lesion_id)
         n = int(m.sum())
@@ -176,7 +185,8 @@ def main():
     ap.add_argument("--out", default=None)
     ap.add_argument("--pairs", default=None, help="another pair list (round 2: all CancerVerse batches); needs its own --out")
     ap.add_argument("--aligned", default=None, help="folder of the alignments (tests)")
-    ap.add_argument("--only", nargs="*")
+    ap.add_argument("--only", nargs="+")
+    ap.add_argument("--workers", type=int, default=1, help="pairs labelled at the same time (about 1 GB each)")
     a = ap.parse_args()
     E = os.path.join(a.project, "outputs", "experiments", "EXP-011a")
     out = a.out or os.path.join(E, "labels")
@@ -196,14 +206,18 @@ def main():
     ignored = {"v1": {}, "v2": cv_tables.ignored_outlines(a.project)[0]}   # v1's review was applied before alignment
     os.makedirs(out, exist_ok=True)
     trows, prows, done = [], [], 0
-    for k, (_, pr) in enumerate(stored.iterrows(), 1):
-        rows, prow = label_pair(pr, qc.loc[pr.pair_id], calls.get(pr.pair_id, ""), a.project, aligned,
-                                os.path.join(out, "maps", pr.pair_id), les[pr.version], ignored.get(pr.version))
-        trows += rows
-        prows.append(prow)
-        done += 1
-        if k % 25 == 0:
-            print("  %d / %d pairs" % (k, len(stored)), flush=True)
+    prs = [pr for _, pr in stored.iterrows()]
+    with ProcessPoolExecutor(a.workers) as ex:                      # map keeps the order of the list
+        for k, (rows, prow) in enumerate(ex.map(
+                label_pair, prs, [qc.loc[p.pair_id] for p in prs], [calls.get(p.pair_id, "") for p in prs],
+                [a.project] * len(prs), [aligned] * len(prs), [os.path.join(out, "maps", p.pair_id) for p in prs],
+                [les[p.version][les[p.version].case_id == p.current_scan] for p in prs],
+                [ignored.get(p.version) for p in prs]), 1):
+            trows += rows
+            prows.append(prow)
+            done += 1
+            if k % 25 == 0:
+                print("  %d / %d pairs" % (k, len(stored)), flush=True)
     T = pd.DataFrame(trows, columns=TCOLS)
     P = pd.DataFrame(prows)
     if not a.only:

@@ -23,7 +23,7 @@ status=0
 case "${1:?align or label}" in
     align) "$HOPE_PYTHON" -I -u $H/align_pairs.py --project "$HOPE_ROOT" --pairs "$R/pairs/pairs_new_pv.csv" --sets "${SETS[@]}" --store "${SETS[@]}" \
                --task "${SGE_TASK_ID:?array task}" --per-task 10 --threads 4 || status=$?;;
-    label) "$HOPE_PYTHON" -I -u $H/label_tumours.py --project "$HOPE_ROOT" --pairs "$R/pairs/pairs.csv" --out "$R/labels" || status=$?;;
+    label) "$HOPE_PYTHON" -I -u $H/label_tumours.py --project "$HOPE_ROOT" --pairs "$R/pairs/pairs.csv" --out "$R/labels" --workers 4 || status=$?;;
     *) echo "unknown: $1"; status=1;;
 esac
 echo "Job finished $(date), exit status $status"
