@@ -6,7 +6,7 @@ One line per experiment, in simple words. Exact numbers with intervals: `tracker
 
 **Names:** nnU-Net = the standard network; model A = nnU-Net on the later scan, model B = nnU-Net on both scans; judge = our own small network of EXP-013 (not nnU-Net) that says "tumour or not" for one spot; finder = marks dark spots, no training; helper = finder + judge.
 
-**Since 30 Dec 2026 the work goes into paper B only (new liver tumours on follow-up scans).** EXP-011 to EXP-015 use CancerVerse batches 1 to 3 (round 1); from EXP-016 on all five batches (round 2).
+**Since 30 Dec 2026 every new experiment is about RECURRENCE: a patient treated for liver cancer before gets cancer again (at the original place or elsewhere in the liver).** EXP-011 to EXP-015 measured new tumours in general (only 15 % of them belong to recurrence patients) on CancerVerse batches 1 to 3 (round 1); from EXP-016 on all five batches (round 2).
 
 ## One visit (paper A), test set of 170 patients, 257 tumours, 78 of them small
 
@@ -39,7 +39,8 @@ One line per experiment, in simple words. Exact numbers with intervals: `tracker
 | **EXP-013** | Does a detector that is not nnU-Net (blob finder + small judge network) add tumours nnU-Net overlooks? | **yes, on development data.** Small tumours: paper A 0.693 → 0.752, paper B 0.612 → 0.693. But comparing with the patient's own liver is not the reason: without it the result is the same. **Test (opened once, 28 Dec): paper B confirmed, 0.666 → 0.749 (+0.083, +0.056 to +0.112), clean follow-ups with a false alarm 52 → 37 %; paper A not confirmed, 0.799 → 0.815 (+0.017, −0.017 to +0.044)** |
 | EXP-014 | "The early look": were new tumours already visible one scan earlier, and can they be found there? | **closed 29 Dec 2026, a finding, no training.** 31 % of the new small tumours were already dark one scan earlier (test; luck 5 %), about 1 in 10 could have been recognised (blinded reading). But neither model B (5 %) nor the helper finds them when searching the whole liver, and good examples are too few to train on. The question goes on in the risk map (EXP-017) |
 | EXP-015 | "Expect, then compare": does it help to first guess the later scan and then look for surprises (the idea of a world model)? | **no** (validation, 30 Dec 2026). A new tumour is a surprise (0.94), but the trained judge already knows it (0.99): with surprise 0.691, with plain difference 0.691. Useful by-products: the helper is stable over six more trainings (0.684 to 0.698), and most missed small tumours are lost in the search, not in the judging |
-| EXP-016 | "The searcher": can our own two-scan detector (not nnU-Net), which first learns from our scans without labels, find small new tumours the best method misses? | **planned** (30 Dec 2026): rules written, nothing built yet |
+| **EXP-016** | "Is it back?": can our own network, which knows where the original cancer was (memory map), find recurrences better than today's best method and the published ones? | **running** (30 Dec 2026): rules and architecture written, memory map ready to run |
+| EXP-017 | "Where will it come back?": can a risk map on the clean scan after treatment beat the simple rule "near the original place" (AUROC 0.78)? | planned, after EXP-016's encoder is trained |
 
 ## Where the files are
 
