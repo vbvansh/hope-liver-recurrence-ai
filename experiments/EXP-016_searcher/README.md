@@ -12,7 +12,7 @@
 | Split evaluated | validation only. **The untouched test pairs of batches 4–5 stay closed** |
 | Code commit | – |
 
-**Words used here.** Model B = nnU-Net on both scans. Finder = marks up to 400 dark spots, no training. Judge = the small network of EXP-013 that says "new tumour or not" for a spot; it is **not** nnU-Net. Helper = finder + judge. Searcher = the new network of this experiment; it is not nnU-Net either.
+**Words used here** (plain names of 2026-12-30 first, older names in brackets). **nnU-Net** = on both scans (model B). **Spot finder** (finder) = a formula that marks up to 400 dark spots, no training. **Spot checker** (judge) = the small network of EXP-013 that looks at one marked place and scores "new tumour, old tumour or nothing"; it is not nnU-Net. **Today's best method** = nnU-Net + spot finder + spot checker (model B + helper). **New model** (the searcher) = the network of this experiment; it searches and recognises by itself, without the three parts above.
 
 ## 1. Question and hypothesis
 
@@ -79,7 +79,7 @@ Nothing yet.
 |---|---|---|
 | **1 (main). Does the searcher make the best method better?** | (model B + helper + searcher) − (model B + helper) | 95 % interval above 0 |
 | 2. Is it the learning without labels? | searcher alone: with − without step 2, mean of three seeds each | interval above 0 |
-| 3. Can we do without nnU-Net? | (searcher + judge) − model B alone | interval above 0 = better without nnU-Net; interval includes 0 = not decided, both reported; below 0 = nnU-Net stays a part of the method |
+| 3. Can we do without nnU-Net? | new model alone − nnU-Net alone (simplified 2026-12-30 before any code; first version: searcher + judge − model B) | interval above 0 = better without nnU-Net; interval includes 0 = not decided, both reported; below 0 = nnU-Net stays a part of the method |
 
 | Result | Next |
 |---|---|
