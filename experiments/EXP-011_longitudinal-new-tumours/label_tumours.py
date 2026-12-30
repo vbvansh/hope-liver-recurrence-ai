@@ -174,12 +174,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--project", default=os.environ.get("HOPE_ROOT") or os.path.abspath(os.path.join(HERE, "..", "..", "..", "others")))
     ap.add_argument("--out", default=None)
+    ap.add_argument("--pairs", default=None, help="another pair list (round 2: all CancerVerse batches); needs its own --out")
+    ap.add_argument("--aligned", default=None, help="folder of the alignments (tests)")
     ap.add_argument("--only", nargs="*")
     a = ap.parse_args()
     E = os.path.join(a.project, "outputs", "experiments", "EXP-011a")
     out = a.out or os.path.join(E, "labels")
-    aligned = os.path.join(E, "aligned")
-    pairs = pd.read_csv(os.path.join(E, "pairs", "pairs.csv"))
+    aligned = a.aligned or os.path.join(E, "aligned")
+    if a.pairs and not a.out:
+        sys.exit("STOP: --pairs needs its own --out")
+    pairs = pd.read_csv(a.pairs or os.path.join(E, "pairs", "pairs.csv"))
     qc = pd.concat([pd.read_csv(f) for f in glob.glob(os.path.join(aligned, "qc", "*.csv"))], ignore_index=True)
     qc = qc[qc.status == "ok"].drop_duplicates("pair_id").set_index("pair_id")
     stored = pairs[pairs.pair_id.isin(qc.index) & pairs.pair_id.map(
