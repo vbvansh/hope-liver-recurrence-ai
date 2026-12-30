@@ -4,7 +4,10 @@
 CancerVerse has no treatment column, so two signs are used, both only up to the date of the pair's later scan:
   back     the earlier scan of the pair is clean, but the patient had a liver tumour on a scan before that
   treated  a report of the patient mentions liver surgery, ablation near a liver word, or TACE (words, not read by a person)
-Group "recurrence" = back or treated. Used pairs only: portal-venous on both dates, reliable alignment, the four used types.
+Group "recurrence" = back or treated.
+Column "answer" = the question "has the liver cancer come back?" (data lead, 30 Dec 2026): only pairs whose earlier scan is clean and
+whose patient had liver cancer before (tumour outlined on a scan before the earlier one, or treated); yes = new tumour on the later
+scan, no = later scan clean; empty for every other pair. Used pairs only: portal-venous on both dates, reliable alignment, the four used types.
 Patients of the untouched test (batches 4-5) are left out unless --with-closed is given (only for the final test).
 Output: --out (one row per used pair; patient ids inside, never in git); prints counts only.
 Usage: python -I recurrence_group.py --project <HOPE_ROOT> --out <HOPE_ROOT>/outputs/experiments/round2/recurrence_group.csv
@@ -49,11 +52,15 @@ def main():
     rows = []
     for r in use.itertuples():
         h = history[r.patient]
-        back = r.set == "prior_not_outlined" and any(o for d, (o, _) in h.items() if d < int(float(r.prior_day)))
+        before = any(o for d, (o, _) in h.items() if d < int(float(r.prior_day)))
+        back = r.set == "prior_not_outlined" and before
         seen = [s for d, (_, s) in h.items() if d <= int(float(r.current_day))]
         w = {k: any(said[k].get(s, False) for s in seen) for k in WORDS}
+        answer = ""
+        if before or any(w.values()):
+            answer = "no" if r.set == "clean" else "yes" if r.set == "prior_not_outlined" and r.new > 0 else ""
         rows.append(dict(pair_id=r.pair_id, patient=r.patient, split=r.split, set=r.set, new=r.new, back=back, **w,
-                         recurrence=back or any(w.values())))
+                         recurrence=back or any(w.values()), answer=answer))
     T = pd.DataFrame(rows)
     T.to_csv(a.out, index=False, lineterminator="\n")
     N = T[T.new > 0]
@@ -61,6 +68,8 @@ def main():
     for (sp, rec), g in N.groupby(["split", "recurrence"]):
         print("%-5s recurrence %-5s pairs %4d patients %4d new tumours %5d | clean scan before: pairs %3d, new tumours %4d" % (
             sp, rec, len(g), g.patient.nunique(), g.new.sum(), (g.set == "prior_not_outlined").sum(), g[g.set == "prior_not_outlined"].new.sum()))
+    for (sp, an), g in T[T.answer != ""].groupby(["split", "answer"]):
+        print("%-5s has the cancer come back: %-3s pairs %4d patients %4d" % (sp, an, len(g), g.patient.nunique()))
 
 
 if __name__ == "__main__":
