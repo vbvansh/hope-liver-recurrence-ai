@@ -8,7 +8,7 @@ Group "recurrence" = back or treated.
 Column "answer" = the question "has the liver cancer come back?" (data lead, 30 Dec 2026): only pairs whose earlier scan is clean and
 whose patient had liver cancer before (tumour outlined on a scan before the earlier one, or treated); yes = new tumour on the later
 scan, no = later scan clean; empty for every other pair. Used pairs only: portal-venous on both dates, reliable alignment, the four used types.
-Patients of the untouched test (batches 4-5) are left out unless --with-closed is given (only for the final test).
+Test patients of batches 4-5 are included only with --with-closed (since 30 Dec 2026, 13:00, the normal case: one test set).
 Output: --out (one row per used pair; patient ids inside, never in git); prints counts only.
 Usage: python -I recurrence_group.py --project <HOPE_ROOT> --out <HOPE_ROOT>/outputs/experiments/round2/recurrence_group.csv
 """

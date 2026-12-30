@@ -9,7 +9,7 @@
 | Parent experiment | EXP-011 (model B = nnU-Net on both scans), EXP-013 (the helper = finder + judge), EXP-015 (where small new tumours are lost) |
 | Data | Round 2 = all five CancerVerse batches, portal-venous scan pairs with a reliable alignment: 1,685 training pairs (670 patients, 5,697 new tumours, 4,988 of them < 20 mm), 263 validation pairs (107 patients, 727 new tumours, 630 < 20 mm); pre-training: all usable scans of the training patients (5,791 scans, 2,243 patients), any contrast phase |
 | Phases used | portal-venous on both dates (pre-training: all) |
-| Split evaluated | validation only. **The untouched test pairs of batches 4–5 stay closed** |
+| Split evaluated | validation for every choice, then the whole test set (488 pairs; data lead, 2026-12-30) |
 | Code commit | – |
 
 **Words used here** (plain names of 2026-12-30 first, older names in brackets). **nnU-Net** = on both scans (model B). **Spot finder** (finder) = a formula that marks up to 400 dark spots, no training. **Spot checker** (judge) = the small network of EXP-013 that looks at one marked place and scores "new tumour, old tumour or nothing"; it is not nnU-Net. **Today's best method** = nnU-Net + spot finder + spot checker (model B + helper). **New model** (the searcher) = the network of this experiment; it searches and recognises by itself, without the three parts above.
@@ -87,11 +87,11 @@ Nothing yet.
 | 1 no, 3 above 0 | a simpler method without nnU-Net is an option for the paper: the data lead decides |
 | 1 no, 3 not above 0 | stop, report it as a finding; its pre-trained eye is reused for the risk map |
 
-**Proposed additions, 2026-12-30 (before any code; waiting for the data lead's yes; second version, after his remark that a clean earlier scan alone is not a recurrence).** (1) Two results for every method: **has the liver cancer come back, yes or no** (patients with earlier liver cancer whose earlier scan is clean; AUROC, right yes, right no) and **where** (new tumours found, false alarms). (2) Decisions are taken on all new tumours of the validation pairs, because validation holds only 24 yes / no pairs (11 yes, 13 no); the yes / no result is always shown next to it. (3) After the validation decision every experiment is tested on the 359 older test pairs (opened before); the 129 untouched pairs only with the finished methods. Starting point, today's best method on the older test pairs: AUROC 0.764 (0.61 to 0.89), 13 of 19 recurrences, 21 of 34 pairs without. Group: `EXP-011_longitudinal-new-tumours/recurrence_group.py`, column `answer`.
+**Changes, 2026-12-30, before any code.** Decided by the data lead: (1) all 488 test pairs are one test set, scored after the validation decision of every experiment; choices only on validation. (2) Main question = recurrence: a patient treated for liver cancer before gets cancer again, local (at most 10 mm from the original place) or elsewhere; reported as yes / no per scan pair and as tumours found, in total, local and elsewhere. (3) Compared with SimU-Net, Difference Weighting, Auto-MBT and LiFE-Net on the same pairs. Proposed, waiting for his yes: (4) **memory map:** the places of all earlier tumours of the patient, carried onto the new scan, as an extra input of the new model, because returning tumours lie at the original place in 52 % per patient (random liver points 6 %); fourth comparison: new model with against without the map, on the recurrence group. (5) Decisions on all new tumours of the validation pairs, because validation holds only 19 recurrence patients; the recurrence result always next to it. Starting point, today's best method on the older test pairs: AUROC 0.764 (0.61 to 0.89); local 14 of 39, elsewhere 15 of 34 returning tumours found.
 
 Always shown: share of model B's never-marked small tumours reached with 50 / 100 / 200 / 400 spots per pair (searcher against finder); < 10 mm separately; clean pairs with a false alarm; HCC patients separately.
 **Stop date: 12 January 2027.** What exists then is evaluated; no extension, because no new method may start after 31 January.
-Known limits: validation has been used for many decisions, only the untouched test pairs can confirm; labels come from rule D4, not from a radiologist; portal-venous pairs only.
+Known limits: validation has been used for many decisions, the test set is scored after every experiment, so small gains need care; labels come from rule D4, not from a radiologist; portal-venous pairs only.
 
 ## 6. Results
 
