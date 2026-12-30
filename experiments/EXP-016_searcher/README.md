@@ -87,6 +87,8 @@ Nothing yet.
 | 1 no, 3 above 0 | a simpler method without nnU-Net is an option for the paper: the data lead decides |
 | 1 no, 3 not above 0 | stop, report it as a finding; its pre-trained eye is reused for the risk map |
 
+**Proposed additions, 2026-12-30 (before any code; the data lead has not decided yet).** (1) The three comparisons are measured on all validation pairs with a new tumour: tumours on both dates AND earlier scan clean, each also shown alone. Reason: today's best method finds 71 to 76 % of the new tumours when both scans show tumours, but only 48 to 55 % when the earlier scan was clean (44 % with signs of a recurrence), on validation and on the older test pairs alike. (2) The recurrence group (`EXP-011_longitudinal-new-tumours/recurrence_group.py`) is shown in every table. (3) After the validation decision, one look at the 359 older test pairs (opened before) as a second check; nothing is chosen from it.
+
 Always shown: share of model B's never-marked small tumours reached with 50 / 100 / 200 / 400 spots per pair (searcher against finder); < 10 mm separately; clean pairs with a false alarm; HCC patients separately.
 **Stop date: 12 January 2027.** What exists then is evaluated; no extension, because no new method may start after 31 January.
 Known limits: validation has been used for many decisions, only the untouched test pairs can confirm; labels come from rule D4, not from a radiologist; portal-venous pairs only.
