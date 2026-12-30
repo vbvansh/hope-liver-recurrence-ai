@@ -8,7 +8,7 @@ channels, each with its CT statistics in B's foreground_intensity_properties_per
 kept next to it as <plans>.planned_by_nnunet.json.
 Why: decision C4 (16 Dec 2026): the only difference between A and B must be the extra input channel. nnU-Net builds
 the network's input layer from the number of channels at training time, so A's architecture works for B unchanged.
-Checks (stops with an error): both plans have the configuration; B has 2 normalisation entries, A has 1; A and B were
+Checks (stops with an error): both plans have the configuration; B has more normalisation entries (channels) than A; A and B were
 planned on the same image orientation (transpose_forward / transpose_backward); after the rewrite B's configuration
 differs from A's only in normalization_schemes / use_mask_for_norm. Rerunning starts again from the kept original.
 Usage: python3 harmonise_plans.py <A plans.json> <B plans.json> [configuration]
@@ -25,8 +25,8 @@ def harmonise(a, b, config="3d_fullres"):
     if config not in a.get("configurations", {}) or config not in b.get("configurations", {}):
         raise SystemExit("STOP: configuration %s missing in one of the plans" % config)
     ca, cb = a["configurations"][config], b["configurations"][config]
-    if len(ca["normalization_schemes"]) != 1 or len(cb["normalization_schemes"]) != 2:
-        raise SystemExit("STOP: expected 1 channel in A and 2 in B, found %d and %d" % (
+    if len(ca["normalization_schemes"]) >= len(cb["normalization_schemes"]):   # EXP-011b: 1 and 2, EXP-016: 2 and 4
+        raise SystemExit("STOP: expected fewer channels in A than in B, found %d and %d" % (
             len(ca["normalization_schemes"]), len(cb["normalization_schemes"])))
     for k in ("transpose_forward", "transpose_backward"):
         if a.get(k) != b.get(k):

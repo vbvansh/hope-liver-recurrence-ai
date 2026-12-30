@@ -53,6 +53,11 @@ Tests of step 1: carrying places onto the later scan repeats the stored maps (10
 ```
 qsub -N hope_mem_links -t 1-39 -tc 25 experiments/EXP-016_searcher/memory.sh links
 qsub -N hope_mem_maps -t 1-20 -hold_jid hope_mem_links experiments/EXP-016_searcher/memory.sh maps
+# step 2: datasets 521 (without map) and 522 (with map), nnU-Net on both, one table
+qsub -N hope_r2_prep -hold_jid hope_mem_maps experiments/EXP-016_searcher/prepare.sh
+qsub -N hope_run_nn    -hold_jid hope_r2_prep -l h_rt=48:00:00 -l 'gpu=true,gpu_type=a6000|a40|l40s|rtx6000ada|rtx8000|a100|a100_80|h100' experiments/nnunet_run.sh EXP-016-nnunet     nnUNetResEncUNetMPlans nnUNetTrainer 521
+qsub -N hope_run_nnmap -hold_jid hope_r2_prep -l h_rt=48:00:00 -l 'gpu=true,gpu_type=a6000|a40|l40s|rtx6000ada|rtx8000|a100|a100_80|h100' experiments/nnunet_run.sh EXP-016-nnunet-map nnUNetResEncUNetMPlans nnUNetTrainer 522
+qsub -hold_jid hope_run_nn,hope_run_nnmap experiments/EXP-016_searcher/evaluate.sh memory-map_nnunet "EXP-016-nnunet:521=nnU-Net, both scans" "EXP-016-nnunet-map:522=nnU-Net, both scans + memory map"
 ```
 
 ## 5. Evaluation (written 2026-12-30, before any training)
@@ -86,6 +91,8 @@ EXP-017 (where will it come back?) starts from the trained encoder of this exper
 ## 9. Files
 
 - `memory_map.py`, `memory.sh`: step 1
+- `make_datasets.py`, `prepare.sh`: step 2, the two datasets (all used pair types are trained on, also those whose last scan is clean; EXP-011b used pairs with tumours on both dates only)
+- `evaluate.sh`, `summarise.py`: one table for any number of methods, recurrence first
 - `../EXP-011_longitudinal-new-tumours/recurrence_group.py`, `original_place.py`: groups, local or elsewhere
 
 ---
