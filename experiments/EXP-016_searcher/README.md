@@ -90,6 +90,8 @@ Known limits: few recurrences (wide intervals); treatment is inferred from the s
 | Right yes / right no | 9 of 11 / 3 of 13 | 19 of 22 / 9 of 34 |
 | All new tumours, FROC mean | 0.620 | 0.742 |
 
+**With the final definition of recurrence (data lead, 2026-12-31: liver cancer before, last scan clean, new tumour today; yes and no pairs together):** FROC mean 0.548 on the test set (56 pairs; 77 of 110 returning tumours found, local 31 of 44, elsewhere 26 of 42; 1.59 false alarms per pair), 0.493 on validation (24 pairs; 45 of 73).
+
 **Weak point: false alarms on clean livers**, in 54 of 73 clean test pairs. Of the 135 false marks 42 lie within 10 mm of a place where cancer was, 63 in patients without any such place. So EXP-016 finds recurrences, but does not decide well whether there is one.
 
 ## 7. What we learned

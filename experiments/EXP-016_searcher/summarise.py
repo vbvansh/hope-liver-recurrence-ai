@@ -164,12 +164,14 @@ def main():
                 v = R[(r, "answer")]
                 L.append("| %s | %s | %d of %d | %d of %d |" % (names[r], f3(v["auroc"]), v["right_yes"], v["n_yes"], v["right_no"], v["n_no"]))
             L.append("")
-        if "recurrence" in G:
-            q = R[(ref, "recurrence")]
-            L += ["**Where? Recurrence group**, %d pairs, %d new tumours" % (q["pairs"], q["tumours"]), "",
+        for g, text in (("answer", "Where? Liver cancer before and a clean last scan (main result since 31 Dec 2026)"), ("recurrence", "Where? Wider recurrence group (also pairs with an old tumour still visible)")):
+            if g not in G:
+                continue
+            q = R[(ref, g)]
+            L += ["**%s**, %d pairs, %d new tumours" % (text, q["pairs"], q["tumours"]), "",
                   "| Method | FROC mean | FROC mean < 20 mm | Found | Local | Elsewhere | False alarms per pair |", "|---|---|---|---|---|---|---|"]
             for r in a.runs:
-                v = R[(r, "recurrence")]
+                v = R[(r, g)]
                 L.append("| %s | %s | %s | %d of %d | %d of %d | %d of %d | %.2f |" % (
                     names[r], f3(v["froc_all"]), f3(v["froc_lt20"]), v["found"], v["tumours"], v["local"], v["local_n"], v["elsewhere"],
                     v["elsewhere_n"], v["fp_per_pair"]))
@@ -186,7 +188,7 @@ def main():
         if len(a.runs) > 1:
             L += ["**Differences to %s** (95 %% interval over patients)" % names[ref], "", "| Method | Group | Measure | Difference | 95 % interval |", "|---|---|---|---|---|"]
             for r in (x for x in a.runs if x != ref):
-                for g, keys in (("recurrence", ("froc_mean_all", "froc_mean_lt20")), ("answer", ("patient_auroc",)),
+                for g, keys in (("recurrence", ("froc_mean_all", "froc_mean_lt20")), ("answer", ("froc_mean_all", "patient_auroc")),
                                 ("all", ("froc_mean_all", "froc_mean_lt20", "patient_auroc"))):
                     if g not in G:
                         continue

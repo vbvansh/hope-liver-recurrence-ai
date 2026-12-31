@@ -118,7 +118,7 @@ def axes(plt, n, size, **kw):
 
 
 def froc(a, m, split, man, ids):
-    """share of new tumours found at every number of false alarms per pair, recurrence patients"""
+    """share of returning tumours found at every number of false alarms per pair; liver cancer before, last scan clean"""
     data, _ = Z.load(paths(a, m)["eval"], split, man)
     d = [data[c] for c in ids]
     fp = np.sort([s for x in d for s, st in x["cands"] if st not in ("TP", "neutral")])[::-1]
@@ -131,7 +131,7 @@ def froc(a, m, split, man, ids):
 def figure_froc(a, plt, m, man, file):
     f, ax = axes(plt, 2, (9.6, 4.2), sharey=True)
     for x, (split, title) in zip(ax, (("val", "Validation patients"), ("test", "Test patients"))):
-        ids = Z.ids(os.path.join(a.project, "outputs", "experiments", "round2", "release", "lists", "recurrence_%s.txt" % split))
+        ids = Z.ids(os.path.join(a.project, "outputs", "experiments", "round2", "release", "lists", "answer_%s.txt" % split))
         for k, colour in ((m, ORANGE), (OURS, BLUE)):
             u, v = froc(a, k, split, man, ids)
             x.step(np.append(u, max(u[-1], 8)), np.append(v, v[-1]), where="post", color=colour, lw=2, label=k["name"])
@@ -141,7 +141,7 @@ def figure_froc(a, plt, m, man, file):
         x.set_title("%s (%d scan pairs)" % (title, len(ids)), loc="left", fontsize=11, color=INK), x.set_xlabel("False alarms per scan pair")
     ax[0].set_ylabel("Share of new tumours found")
     ax[0].legend(frameon=False, loc="upper left")
-    f.suptitle("Recurrence patients: higher is better", x=0.01, ha="left", fontsize=13, fontweight="bold")
+    f.suptitle("Liver cancer before, last scan clean: higher is better", x=0.01, ha="left", fontsize=13, fontweight="bold")
     f.tight_layout(), f.savefig(file, dpi=150), plt.close(f)
 
 
@@ -165,7 +165,7 @@ def figure_training(a, plt, m, file):
 
 def figure_all(plt, rows, order, file):
     f, ax = axes(plt, 2, (10, 1.4 + 0.62 * len(order)), sharey=True)
-    for x, (group, key, title) in zip(ax, (("recurrence", "froc_all", "Finding the tumours (FROC mean)"), ("answer", "auroc", "Is the cancer back? (AUROC)"))):
+    for x, (group, key, title) in zip(ax, (("answer", "froc_all", "Finding the tumours (FROC mean)"), ("answer", "auroc", "Is the cancer back? (AUROC)"))):
         for i, m in enumerate(order):
             for split, colour, dy in (("test", BLUE if m["run"] == OURS["run"] else GREY, 0.0),):
                 v = float(rows[(m["run"], split, group)][key])
@@ -174,7 +174,7 @@ def figure_all(plt, rows, order, file):
         x.set_xlim(0, 1), x.set_xticks([0, 0.5, 1]), x.grid(axis="x", color=GRID, lw=0.8)
         x.set_title(title, loc="left", fontsize=11, color=INK)
     ax[0].set_yticks(range(len(order))), ax[0].set_yticklabels([m["name"] for m in order], color=INK), ax[0].invert_yaxis()
-    f.suptitle("Recurrence patients of the test set: higher is better", x=0.01, ha="left", fontsize=13, fontweight="bold")
+    f.suptitle("Test patients with liver cancer before and a clean last scan: higher is better", x=0.01, ha="left", fontsize=13, fontweight="bold")
     f.tight_layout(), f.savefig(file, dpi=150), plt.close(f)
 
 
@@ -186,17 +186,23 @@ def num(x):
 def tables(rows, diffs, order):
     L = []
     for split, title in (("test", "Test patients"), ("val", "Validation patients")):
-        r, q = rows[(OURS["run"], split, "recurrence")], rows[(OURS["run"], split, "answer")]
-        L += ["### %s" % title, "", "**Where is it?** %s scan pairs of recurrence patients, %s new tumours" % (r["pairs"], r["tumours"]), "",
+        r = q = rows[(OURS["run"], split, "answer")]
+        L += ["### %s" % title, "", "**Where is it?** %s scan pairs of patients who had liver cancer before and whose last scan was clean, %s returning tumours" % (r["pairs"], r["tumours"]), "",
               "| Method | FROC mean | Tumours found | Local | Elsewhere | False alarms per scan pair | Difference to EXP-016, FROC mean (95 % interval) |", "|---|---|---|---|---|---|---|"]
         for m in order:
-            v, d = rows[(m["run"], split, "recurrence")], diffs.get((m["run"], split, "recurrence", "froc_mean_all"))
+            v, d = rows[(m["run"], split, "answer")], diffs.get((m["run"], split, "answer", "froc_mean_all"))
             L.append("| %s | %s | %s of %s | %s of %s | %s of %s | %.2f | %s |" % (m["name"], num(v["froc_all"]), v["found"], v["tumours"], v["local"], v["local_n"], v["elsewhere"], v["elsewhere_n"],
                                                                               float(v["fp_per_pair"]), "%+.3f (%+.3f to %+.3f)" % d if d else "–"))
         L += ["", "**Is it back?** %s scan pairs yes, %s no" % (q["n_yes"], q["n_no"]), "", "| Method | AUROC | Right \"yes\" | Right \"no\" | Difference to EXP-016, AUROC (95 % interval) |", "|---|---|---|---|---|"]
         for m in order:
             v, d = rows[(m["run"], split, "answer")], diffs.get((m["run"], split, "answer", "patient_auroc"))
             L.append("| %s | %s | %s of %s | %s of %s | %s |" % (m["name"], num(v["auroc"]), v["right_yes"], v["n_yes"], v["right_no"], v["n_no"], "%+.3f (%+.3f to %+.3f)" % d if d else "–"))
+        w = rows[(OURS["run"], split, "recurrence")]
+        L += ["", "**Wider group (the main table until 31 Dec 2026):** new tumours after treatment, also when an old tumour is still visible; %s scan pairs, %s new tumours" % (w["pairs"], w["tumours"]), "",
+              "| Method | FROC mean | Tumours found | False alarms per scan pair | Difference to EXP-016, FROC mean (95 % interval) |", "|---|---|---|---|---|"]
+        for m in order:
+            v, d = rows[(m["run"], split, "recurrence")], diffs.get((m["run"], split, "recurrence", "froc_mean_all"))
+            L.append("| %s | %s | %s of %s | %.2f | %s |" % (m["name"], num(v["froc_all"]), v["found"], v["tumours"], float(v["fp_per_pair"]), "%+.3f (%+.3f to %+.3f)" % d if d else "–"))
         L += ["", "**All new tumours, not only recurrences**", "", "| Method | FROC mean | Tumours found | False alarms per scan pair | Clean scan pairs with a false alarm |", "|---|---|---|---|---|"]
         for m in order:
             v, c = rows[(m["run"], split, "all")], rows[(m["run"], split, "clean")]
@@ -222,7 +228,8 @@ A patient was treated for liver cancer. Is the cancer back on today's CT scan, a
 | Fairness | EXP-016 also gets the memory map, made from outlines that people drew on the earlier scans. The baseline and the published methods do not get it; the paper must say this |
 | Settings | chosen on validation patients only |
 | Counting | one program for all (`evaluation/scorer.py`); a mark must overlap the tumour; a mark on an old tumour is a false alarm |
-| Main result | the recurrence patients |
+| **Recurrence** (Vansh, 31 Dec 2026) | the patient had liver cancer before, the last scan was clean, and today there is a new tumour. Liver cancer = every tumour outlined in the liver, primary cancer and metastases |
+| Main result | patients with liver cancer before and a clean last scan: is it back, and where? False alarms on their clean scans count too |
 | So far | every method was trained once |
 
 ## 3. The methods and their state
