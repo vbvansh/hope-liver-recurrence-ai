@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-017 |
 | Owner | data-lead |
-| Status | **planned** (accepted by the data lead 2026-12-30; starts after EXP-016's encoder is trained) <!-- planned / running / done / failed / abandoned --> |
+| Status | **ready to run** (code tested 2026-12-31) <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-30 / – |
 | Parent experiment | EXP-016 (encoder, memory map), EXP-014 (31 % of the new small tumours were already dark one scan earlier) |
 | Data | CancerVerse round 2. Pairs "cancer, clean, cancer again": training 84 pairs (69 patients), validation 11 (10), test 22 (18). Learning first from all training pairs with a new tumour (875 pairs) |
@@ -18,7 +18,17 @@ Not the question IF it comes back: from the history alone that is hardly predict
 
 ## 2. Architecture
 
-The clean scan goes through EXP-016's trained encoder, which stays fixed. The memory map (places where cancer was) joins it. Only a small new part is trained, because there are few recurrences. Output: a score for every place in the liver (risk map).
+The clean scan (last scan) goes through EXP-016's encoder, which stays fixed. The memory map (places where cancer was) joins it as distances. Only a small new part is trained (one hidden layer), because there are few recurrences. Output: a score for every place in the liver (risk map).
+
+**Change on 2026-12-31, before the first run:** the encoder is the one after the PRACTICE step, not after the tumour training. The tumour training used the same training patients, so a five-fold test on them would look better than it is. The practice step never saw a tumour label.
+
+| Step | What |
+|---|---|
+| Features | 768 encoder values at the places of the new tumours and at 300 random liver places per pair; the new scan is never read |
+| Learning | first all training pairs with a new tumour, then the recurrence pairs; the network learns to rank tumour places above random places of the same liver; three repeats, averaged |
+| Compared | simple rule; places only (no scan); scan only (no memory map); scan + memory map |
+
+All settings were fixed before the first run. The simple rule is measured again on exactly the same places.
 
 ## 3. Evaluation (written 2026-12-30, before any code)
 
@@ -44,9 +54,13 @@ Known limits: few patients; EXP-014 found only about 1 in 10 early tumours recog
 
 –
 
-## 6. Files
+## 6. Files and how to run
 
-- This card only.
+```
+qsub -N hope_e17 experiments/EXP-017_risk-map/run.sh
+```
+- `risk_map.py`: features, learning, table; `run.sh`: the job (one GPU)
+- Tests (2026-12-31): encoder values at the places equal those of the whole scan (median difference 0.0001); switching the new scan off changes nothing; tumour places lie in new tumours (27 of 27); distances recounted; planted signal found (scan only 0.727); without a signal 0.509 on average over seven repeats (0.489 to 0.527, standard error of one repeat 0.03), also when a patient has pairs in both learning steps: no leak
 
 ---
 Before committing this card: no patient IDs, no private paths, user names or host names, no images or per-case tables.

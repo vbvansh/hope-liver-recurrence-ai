@@ -6,15 +6,21 @@ Two tables of the paper. Both use the same scan pairs, the same rules and the sa
 
 ## 1. Comparison: is EXP-016 better than the published methods?
 
-| Method | Source of our code | State |
-|---|---|---|
-| Difference Weighting (2024) | the authors' formula and wiring, compared with their public code line by line | ready to train |
-| LiFE-Net (2026) | rebuilt from the full paper, no public code | ready to train |
-| SimU-Net (2023) | rebuilt from the abstract, a follow-up paper of the authors and the public R2U-Net code; **full paper not read yet** | ready to train |
-| Auto-MBT (2026) | needs a one-scan tumour finder (ready to train) and its matching step (rules in the note) | matching not written |
-| Today's best method (EXP-013) | trained on batches 1 to 3 only | to be trained again on the same pairs |
+Worry of the data lead (2026-12-31): most of these methods have no public code; do we run them the right way? Proposal, his yes is open: start with the methods whose code is public, use the authors' own network files, train re-implemented ones only after their check, and mark them in the table.
 
-Sources and differences: `docs/notes/2026-12-31_published_methods_check.md`. Only the network differs from our nnU-Net run; every method learns from the same pairs with the same schedule.
+| Method | Public code | How we run it | State |
+|---|---|---|---|
+| nnU-Net on both scans | yes | the original program | trained (track 3) |
+| Difference Weighting (2024) | yes, Apache-2.0 | the authors' block, compared line by line | **ready to train** |
+| CoactSeg (MICCAI 2023), proposed 2026-12-31 | yes, MIT, github.com/ycwu1997/CoactSeg | the authors' network file unchanged; made for NEW lesions between two scans (brain MRI) | not written yet |
+| LiFE-Net (2026) | no (the paper promises it, the repository is empty) | re-implemented from the full paper | waits: ask the authors |
+| SimU-Net (2023) | no | re-implemented from the abstract, a follow-up paper and public R2U-Net code | waits: read the full paper, ask the authors |
+| Auto-MBT (2026) | no | all formulas are in the supplement; needs a one-scan tumour finder | waits: matching not written |
+| Today's best method (EXP-013) | own | trained on batches 1 to 3 only | to be trained again on the same pairs |
+
+**Checks before a row goes into the paper:** (1) source of every part written down; (2) same pairs, schedule and scorer as every other row; (3) the training curve on validation rises like nnU-Net's; (4) re-implemented methods are marked "re-implemented"; (5) a weak result of a re-implemented method is reported as ours, not as a fault of the published method.
+
+Sources and differences: `docs/notes/2026-12-31_published_methods_check.md`; e-mails to the authors: `docs/notes/2026-12-31_emails_to_authors.md`.
 
 ```
 qsub -N hope_pub_dw   experiments/EXP-016_searcher/published.sh DiffWeighting
@@ -24,17 +30,17 @@ qsub -N hope_pub_find experiments/EXP-016_searcher/published.sh Finder
 qsub -N hope_pub_eval -hold_jid hope_pub_dw,hope_pub_simu,hope_pub_life experiments/EXP-016_searcher/evaluate.sh published "EXP-016-new=EXP-016" "EXP-016-pub-DiffWeighting=Difference Weighting" "EXP-016-pub-SimUNet=SimU-Net (re-implemented)" "EXP-016-pub-LiFENet=LiFE-Net (re-implemented)"
 ```
 
-## 2. Ablation: which part of EXP-016 does the work?
+## 2. Ablation: which part of the final model does the work?
 
-One part is removed, the network is trained again. **If EXP-016 changes, this table has to be repeated with the final version.**
+**Decision of the data lead (2026-12-31): the ablation is done at the end, on the final version only = the version with the best performance among all methods.** The version is chosen on validation. One part is removed, the network is trained again. The runs below belong to the first version of EXP-016; two of them exist already, the others are NOT started.
 
 | EXP-016 without ... | Folder | State |
 |---|---|---|
 | the memory map | `EXP-016-new-nomap` | trained and scored |
 | the practice step | `EXP-016-new-nopractice` | trained, not scored |
-| the older places in the map (last scan only) | `EXP-016-new-nogone` | ready to train |
-| looking around (same place only) | `EXP-016-new-nolook` | ready to train |
-| the last scan | `EXP-016-new-nolast` | ready to train |
+| the older places in the map (last scan only) | `EXP-016-new-nogone` | later, with the final version |
+| looking around (same place only) | `EXP-016-new-nolook` | later, with the final version |
+| the last scan | `EXP-016-new-nolast` | later, with the final version |
 
 ```
 qsub -N hope_new_abl -t 4-6 experiments/EXP-016_searcher/run.sh train

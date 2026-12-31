@@ -14,7 +14,7 @@ qsub -N hope_direct_test experiments/EXP-016_searcher/train_direct.sh test
 qsub -N hope_nn_eval -hold_jid 8152059 experiments/EXP-016_searcher/evaluate.sh nnunet_map "EXP-016-nnunet:521=nnU-Net" "EXP-016-nnunet-map:522=nnU-Net + memory map"
 ```
 
-`hope_direct_test` is a technical test for track 1: predictions without huge files must equal the normal ones.
+`hope_direct_test` is a technical test for track 1: predictions without huge files must equal the normal ones. **Passed 2026-12-31 (job 8156447): 55 and 55 marks on 5 pairs, largest difference 0.0.** Scoring: job 8156448.
 On disk these runs are called `EXP-016-nnunet` and `EXP-016-nnunet-map`; they do not belong to EXP-016.
 
 ---
