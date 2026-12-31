@@ -5,7 +5,7 @@ contrast phase that round 2 does not use yet, and the alignments they need.
 Definition of recurrence (final, 31 Dec 2026): liver cancer before + last scan clean + new tumour today (yes) or still clean (no).
 Extra pair = such a pair in pairs.csv that is not used in recurrence_group.csv (mostly because one scan is not portal-venous).
 Writes round2/pairs/pairs_extra.csv: the extra pairs (column why = extra) and the links of the same patients' earlier dates that have no
-alignment yet and are needed for the memory map (why = history). Same columns as pairs.csv, so align_pairs.py and label_tumours.py read it.
+alignment yet and are needed for the memory map (why = history). pairs_extra_label.csv = the extra pairs only (for the labels). Same columns as pairs.csv, so align_pairs.py and label_tumours.py read it.
 Whether an extra pair can be used is decided later by the same rules as in round 2 (alignment check, rule D4).
 Usage: python -I extra_recurrence_pairs.py --project <HOPE_ROOT>        prints counts only; patient ids stay in the file
 """
@@ -56,6 +56,8 @@ def main():
     out = pairs[pairs.pair_id.isin(keep)].copy()
     out["why"] = out.pair_id.map(keep)
     out.to_csv(a.out or os.path.join(R2, "pairs", "pairs_extra.csv"), index=False, lineterminator="\n")
+    if not a.out:                                                   # only the extra pairs get labels, the history links just an alignment
+        out[out.why == "extra"].to_csv(os.path.join(R2, "pairs", "pairs_extra_label.csv"), index=False, lineterminator="\n")
     T = pd.DataFrame(rows, columns=["split", "answer", "patient", "phases"])
     for (s, x), g in T.groupby(["split", "answer"]):
         print("%-5s back: %-3s extra pairs %3d, patients %3d" % (s, x, len(g), g.patient.nunique()))

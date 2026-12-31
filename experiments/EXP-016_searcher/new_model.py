@@ -55,7 +55,7 @@ def cache(a):
     aligned = os.path.join(a.project, "outputs", "experiments", "EXP-011a", "aligned")
     os.makedirs(folder, exist_ok=True)
     pairs = pd.read_csv(os.path.join(R2, "pairs", "pairs.csv"), low_memory=False, dtype={"pair_id": str}).set_index("pair_id")
-    used = sorted(pd.read_csv(os.path.join(R2, "recurrence_group.csv"), dtype=str).pair_id)
+    used = sorted(pd.read_csv(a.group, dtype=str).pair_id)
     used = [p for p in used if p in set(a.only)] if a.only else used[a.task - 1::a.tasks]
     arr = lambda f: sitk.GetArrayFromImage(sitk.ReadImage(f))  # noqa: E731
     hu = lambda x: np.round((np.clip(x.astype(np.float32), -200, 200) + 200) * (255 / 400)).astype(np.uint8)  # noqa: E731
@@ -66,8 +66,8 @@ def cache(a):
             continue
         r = pairs.loc[p]
         case = os.path.join(a.project, "processed", "cancerverse_%s" % r.version, "cases", r.current_scan)
-        lab = arr(os.path.join(R2, "labels", "maps", p, "lesion_label.nii.gz"))
-        ids = arr(os.path.join(R2, "labels", "maps", p, "lesion_instances.nii.gz"))
+        lab = arr(os.path.join(a.cases, p, "lesion_label.nii.gz"))
+        ids = arr(os.path.join(a.cases, p, "lesion_instances.nii.gz"))
         x = np.stack([hu(arr(os.path.join(case, "image.nii.gz"))), hu(arr(os.path.join(aligned, p, "prior_on_current.nii.gz"))),
                       arr(os.path.join(a.memory, p + ".nii.gz")), lab.astype(np.uint8), (arr(os.path.join(case, "liver.nii.gz")) > 0).astype(np.uint8)])
         rows = []
@@ -278,7 +278,7 @@ class Average:
 
 
 def splits(a):
-    with open(os.path.join(a.project, "outputs", "experiments", "round2", "recurrence_group.csv"), newline="") as f:
+    with open(a.group, newline="") as f:
         rows = list(csv.DictReader(f))
     return {s: sorted(r["pair_id"] for r in rows if r["split"] == s) for s in ("train", "val", "test")}
 
@@ -519,14 +519,13 @@ def predict(a, dev):
     ids = splits(a)[a.split]
     ids = ids[: a.limit] if a.limit else ids
     os.makedirs(a.to, exist_ok=True)
-    maps_dir = os.path.join(a.project, "outputs", "experiments", "round2", "labels", "maps")
     S, B, t0 = [], [], time.time()
     for n, p in enumerate(ids, 1):
         vol = blosc2.open(os.path.join(a.cache, p + ".b2nd"), mode="r")
         m, rows = marks(whole(net, vol[:3], off, dev), vol.shape[1:])
         img = sitk.GetImageFromArray(m)
         r = sitk.ImageFileReader()                                   # only the grid of the scan is read from the label file
-        r.SetFileName(os.path.join(maps_dir, p, "lesion_label.nii.gz"))
+        r.SetFileName(os.path.join(a.cases, p, "lesion_label.nii.gz"))
         r.ReadImageInformation()
         if tuple(r.GetSize()) != img.GetSize():
             raise SystemExit("STOP: the cached scan and the release lie on different grids")
@@ -549,6 +548,8 @@ def main():
     ap.add_argument("--project", required=True)
     ap.add_argument("--cache")
     ap.add_argument("--memory")
+    ap.add_argument("--group", help="list of pairs with their split (default: round 2's recurrence_group.csv)")
+    ap.add_argument("--cases", help="folder <pair>/lesion_label.nii.gz (default: round 2's labels)")
     ap.add_argument("--out")
     ap.add_argument("--start", help="folder of a finished practice")
     ap.add_argument("--no-map", action="store_true", help="ablation: empty memory map")
@@ -571,6 +572,7 @@ def main():
     a = ap.parse_args()
     R2 = os.path.join(a.project, "outputs", "experiments", "round2")
     a.cache, a.memory = a.cache or os.path.join(R2, "cache"), a.memory or os.path.join(R2, "memory")
+    a.group, a.cases = a.group or os.path.join(R2, "recurrence_group.csv"), a.cases or os.path.join(R2, "labels", "maps")
     if a.what == "cache":
         return cache(a)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
