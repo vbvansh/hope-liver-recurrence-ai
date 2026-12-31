@@ -6,14 +6,17 @@ variable nnUNet_extTrainer (folder of this file); nothing in the installed envir
         both scans; at every level x_new * InstanceNorm(x_new - x_last) + x_new goes to the decoder. Same formula and wiring as the
         authors' code (github.com/MIC-DKFZ/Longitudinal-Difference-Weighting, v0.2.1, Apache-2.0); backbone = our ResEnc M.
   nnUNetTrainer_SimUNet        Dataset521. Szeskin et al., Medical Image Analysis 2023 (SimU-Net): 3D R2U-Net (recurrent residual
-        convolution units, two recurrences) on the two aligned scans as channels. No public code: rebuilt from the paper and from
-        Alom et al. 2018; instance instead of batch normalisation (batches of 2). Their lesion matching is not needed: the network
-        gives "new" and "already there" directly.
+        convolution units, two recurrences) on the two aligned scans as channels. No public code. The full paper was NOT open to us: rebuilt
+        from its abstract, the authors' open follow-up paper (PMC10876809: a 3D U-Net whose first layer takes both scans) and the public
+        R2U-Net code (Alom et al. 2018); widths, depth and training are nnU-Net's, not theirs. Instance instead of batch normalisation
+        (batches of 2). Theirs outlines all lesions on both scans and then matches them; ours learns "new" and "already there" directly.
   nnUNetTrainer_LiFENet        Dataset522 (new scan, last scan, outlines of the last scan; the fourth channel, our "gone" places, is NOT given to
         it: the method knows one earlier scan). Yassine et al., PMLR 301, 2026: separate encoders (3 levels from 8 filters),
         outline of the last scan weighted by 0.3, self-attention over both deepest maps, joint encoder (128, 256), decoder with all skips; in
         training the features of the last scan are switched off for half of the samples. The authors' repository holds no code: rebuilt
-        from the paper's section 2 and appendix B. Left out: the liver mask channels (our scans are already cut around the liver).
+        from the paper's section 2 and appendix B. Left out: the liver mask channels (our scans are already cut around the liver). Different:
+        real instead of synthetic tumours; nnU-Net's loss and optimiser (theirs: focal + 0.5 Dice, Adam); the outlines of the last scan are
+        drawn by people (theirs at test time: found by an AI, which is harder).
   nnUNetTrainer_Finder         Dataset521, new scan only; "new" and "already there" are one class: finds every tumour on one scan. The tumour
         finder in front of Auto-MBT (Karunanayake et al., Eur Radiol Exp 2026), which itself only matches finished outlines.
 """
