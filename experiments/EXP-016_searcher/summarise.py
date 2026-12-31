@@ -40,6 +40,39 @@ def f3(x):
     return "–" if x is None or x != x else "%.3f" % x
 
 
+def values(d):
+    """froc_mean_all, froc_mean_lt20, patient_auroc: the same numbers as the scorer's metrics() (checked: --check), without its loops
+    over every threshold, which take hours when a method writes many weak marks."""
+    n = max(len(d), 1)
+    c = [(s, st != "TP") for x in d for s, st in x["cands"] if st != "neutral"]
+    fp = np.sort(np.array([s for s, f in c if f], float))[::-1]
+    thr = np.unique(np.array([s for s, _ in c], float))[::-1]
+    fp_at = np.searchsorted(-fp, -thr, side="right") / n
+    out = {}
+    for name, strata in (("froc_mean_all", S.GROUPS["all"]), ("froc_mean_lt20", S.GROUPS["<20"])):
+        ls = [sc for x in d for st, sc in x["lesions"] if st in strata]
+        det = np.sort(np.array([sc for sc in ls if sc is not None], float))
+        sens = (len(det) - np.searchsorted(det, thr, side="left")) / len(ls) if ls else None
+        row = [float(sens[fp_at <= q + 1e-12].max()) if (fp_at <= q + 1e-12).any() else 0.0 for q in S.FP_RATES] if ls else [np.nan]
+        out[name] = float(np.mean(row))
+    out["patient_auroc"] = S.auroc([x["patient"][0] for x in d], [x["patient"][1] for x in d])
+    return out
+
+
+def bootstrap(da, db, n, groups, seed=0):
+    """As evaluation/compare.py paired_bootstrap: whole patients are drawn, the same ones for both methods."""
+    rng, va, vb = np.random.default_rng(seed), values(da), values(db)
+    order = sorted(set(groups))
+    members = [[i for i, g in enumerate(groups) if g == u] for u in order]
+    diff = {k: [] for k in va}
+    for _ in range(n):
+        idx = [i for j in rng.integers(0, len(members), len(members)) for i in members[j]]
+        a, b = values([da[i] for i in idx]), values([db[i] for i in idx])
+        for k in diff:
+            diff[k].append(b[k] - a[k])
+    return va, vb, {k: np.array(v, float) for k, v in diff.items()}
+
+
 def load(folder, split, diag):
     """Per pair the scorer's lesions, candidates and pair score; and the score that found each tumour."""
     pair = {r["case_id"]: float(r["score"]) for r in read(os.path.join(folder, "patient_%s.csv" % split))}
@@ -58,7 +91,7 @@ def load(folder, split, diag):
 def point(cases, data, found, thr, place):
     """All numbers of one method on one group of pairs."""
     d = [data[c] for c in cases]
-    v = C.values(S.metrics(d)) if any(x["lesions"] for x in d) else {}
+    v = values(d) if any(x["lesions"] for x in d) else {}
     inside = set(cases)
     k = [(key, sc is not None and sc >= thr) for key, sc in found.items() if key[0] in inside]
     fp = [sum(1 for s, st in x["cands"] if s >= thr and st.startswith("FP")) for x in d]
@@ -84,6 +117,7 @@ def main():
     ap.add_argument("--splits", nargs="+", default=["val", "test"])
     ap.add_argument("--bootstrap", type=int, default=2000)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--check", action="store_true", help="compare the fast numbers with the scorer's metrics() on the recurrence and answer groups")
     a = ap.parse_args()
     if a.names and len(a.names) != len(a.runs):
         sys.exit("STOP: one name per run")
@@ -112,6 +146,15 @@ def main():
         G["hcc"] = [c for c in cases if man[c]["version"] == "v1"]
         G = {g: c for g, c in G.items() if c}
         R = {(r, g): point(c, *D[r], T[r], place) for r in a.runs for g, c in G.items()}
+        if a.check:
+            for r in a.runs:
+                for g in ("recurrence", "answer"):
+                    d = [D[r][0][x] for x in G.get(g, [])]
+                    if d:
+                        x, y = values(d), C.values(S.metrics(d))
+                        if any(abs(x[k] - y[k]) > 1e-12 for k in x if x[k] == x[k]):
+                            sys.exit("STOP: the fast numbers differ from the scorer's (%s, %s)" % (r, g))
+            print("check: fast numbers equal the scorer's (%s)" % split)
         rows += [dict(split=split, run=r, name=names[r], group=g, **{k: ("" if x is None else x) for k, x in v.items()}) for (r, g), v in R.items()]
         L += ["## %s (%d pairs)" % ({"val": "Validation", "test": "Test"}[split], len(cases)), ""]
         if "answer" in G:
@@ -147,8 +190,7 @@ def main():
                                 ("all", ("froc_mean_all", "froc_mean_lt20", "patient_auroc"))):
                     if g not in G:
                         continue
-                    va, vb, d = C.paired_bootstrap([D[ref][0][x] for x in G[g]], [D[r][0][x] for x in G[g]], a.bootstrap,
-                                                   groups=[man[x]["patient"] for x in G[g]])
+                    va, vb, d = bootstrap([D[ref][0][x] for x in G[g]], [D[r][0][x] for x in G[g]], a.bootstrap, [man[x]["patient"] for x in G[g]])
                     for k in keys:
                         lo, hi = np.nanpercentile(d[k], [2.5, 97.5])
                         rows.append(dict(split=split, run=r, name=names[r], group=g, measure=k, against=ref, difference=vb[k] - va[k], low=lo, high=hi))

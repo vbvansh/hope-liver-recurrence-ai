@@ -42,6 +42,7 @@ Encoder + decoder, because the answer must say where. Not nnU-Net.
 | 1 | Memory maps of all pairs (`memory_map.py`, `memory.sh`): 385 missing alignments in the histories first | **done 2026-12-30** (jobs 8151963, 8151964): 377 of 385 links aligned; all 2,436 used pairs have a map, 26 with an incomplete history (before: 434), recurrence pairs 3 of 254 (before: 85); 194 recurrence pairs have a place that is gone |
 | 2 | nnU-Net on both scans, trained again on all batches, **with and without the memory map**: the new reference, and the first answer to question 1 | next |
 | 3 | **New model** (`network.py`, `new_model.py`, 41.6 M weights): practice, then training on all new tumours; with / without map, with / without practice; three seeds each later | code tested in miniature (centres stay on their tumours in 67 of 67 cases after turning and moving; a perfect answer hits 8 of 8 tumours; practice, training, continuing, prediction and scoring run); **GPU smoke test passed 2026-12-30 (job 8152054, A100)**; cache 8152053 complete (2,436 pairs) |
+| 3b | Next for the new model: fewer false alarms on clean livers (more clean pairs in the training, an own yes / no answer) | proposed 31 Dec |
 | 4 | **Published methods** as nnU-Net trainers on our pairs (`trainers/nnUNetTrainer_Published.py`, `published.sh`): Difference Weighting (the authors' formula and wiring), SimU-Net and LiFE-Net (rebuilt from the papers, no public code), a one-scan tumour finder for Auto-MBT (its matching follows). Only the network differs from our nnU-Net run | tested (learning step and output sizes); jobs next |
 | 5 | **Ablation:** 2 without map, 3 without practice, 4 map from the last scan only, 5 without looking around, 6 without the last scan | 2 and 3 running; 4 to 6 tested, jobs next |
 | 6 | Spot checker trained again on round 2 | open |
@@ -100,7 +101,28 @@ Known limits: few recurrences (wide intervals); treatment is inferred from the s
 
 ## 6. Results
 
-–
+**First results, 2026-12-31 (one training each; full tables: `results/new_model_first.md`, `results/new_model_against_todays_best_359_pairs.md`).**
+
+| Recurrence group | Validation, 40 pairs, 210 new tumours | Test, 49 pairs, 226 new tumours |
+|---|---|---|
+| New model, FROC mean | **0.735** | **0.627** |
+| New model without the map | 0.647 | 0.570 |
+| Map helps by (95 % interval) | +0.088 (+0.021 to +0.168) | +0.058 (−0.001 to +0.105) |
+| Found, with / without map | 146 / 121 | 162 / 127 |
+| Local, with / without | 9 / 5 of 16 | 31 / 21 of 44 |
+| Elsewhere, with / without | 17 / 16 of 21 | 26 / 18 of 42 |
+
+All new tumours of the test set (488 pairs, 1,345): FROC mean 0.742 with, 0.702 without the map (+0.040, +0.011 to +0.062).
+
+| The same 359 older test pairs | Recurrence group, FROC mean | Local found | All new tumours, FROC mean | "Is it back?" AUROC |
+|---|---|---|---|---|
+| Today's best method (trained on batches 1 to 3 only) | 0.495 | 14 of 39 | 0.677 | 0.764 |
+| New model without map | 0.569 | 17 of 39 | 0.695 | 0.728 |
+| **New model** | **0.614** (+0.119, +0.044 to +0.265) | **27 of 39** | **0.721** (+0.044, +0.011 to +0.083) | 0.780 (+0.016, −0.126 to +0.165) |
+
+Rule of question 1: not decided yet (the rule asks for the mean of three seeds; with one training the test interval just touches 0). Today's best method has learned from fewer patients, so that comparison is not fair yet.
+
+**Weak point: false alarms on clean livers.** Clean test pairs with a false alarm: 54 of 73 with the map, 34 of 73 without. "Is it back?" at the pass mark: 19 of 22 yes, but only 9 of 34 no. Of the 135 false marks 42 lie within 10 mm of a place where cancer was (without the map 9 of 62), 63 in patients without any such place. On validation the AUROC of "is it back?" is only 0.580 (24 pairs). So the new model finds more recurrences, but it does not decide better whether there is one.
 
 ## 7. What we learned
 
