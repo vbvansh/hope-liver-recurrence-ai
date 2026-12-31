@@ -28,6 +28,8 @@ source data_pipeline/jobs/project_env.sh
 export PATH="$HOPE_ROOT/envs/totalseg/bin:$PATH"
 EXP="$1"; PLANS="$2"; TR="${3:-nnUNetTrainer}"; ID="${4:-501}"; FOLD="${FOLD:-0}"
 BASE="${5:-$HOPE_ROOT/processed/nnunet}"; ROOT="${6:-$HOPE_ROOT}"
+# published methods (EXP-016, external trainers): the way without probability files, 52 GB less per run (31 Dec 2026)
+if [ -n "$nnUNet_extTrainer" ] && [ "$ID" -ge 521 ]; then bash experiments/EXP-016_searcher/train_direct.sh "$EXP" "$PLANS" "$TR" "$ID"; exit $?; fi
 [ -n "$EXP" ] && [ -n "$PLANS" ] || { echo "usage: nnunet_run.sh <EXP_ID> <plans> [trainer] [dataset_id] [nnunet_base] [out_root]"; exit 1; }
 export nnUNet_raw="$BASE/nnUNet_raw" nnUNet_preprocessed="$BASE/nnUNet_preprocessed"
 export nnUNet_results="$ROOT/checkpoints/$EXP/nnUNet_results"
