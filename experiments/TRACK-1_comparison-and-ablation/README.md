@@ -4,15 +4,21 @@
 
 Two tables of the paper. Both use the same scan pairs, the same rules and the same scorer (`../EXP-016_searcher/evaluate.sh`). Our row in both tables is EXP-016.
 
+**Everything about the comparison lies in one folder outside git (data lead, 2026-12-31): `<HOPE_ROOT>/comparative_study/`**, one folder per method (description, performance, figures, pictures of patients, predictions, scores, model) and one `README.md` that explains it all. Made and refreshed by `build_study.py` and `study.sh`:
+
+```
+qsub -N hope_study experiments/TRACK-1_comparison-and-ablation/study.sh
+```
+
 ## 1. Comparison: is EXP-016 better than the published methods?
 
 Worry of the data lead (2026-12-31): most of these methods have no public code; do we run them the right way? Proposal, his yes is open: start with the methods whose code is public, use the authors' own network files, train re-implemented ones only after their check, and mark them in the table.
 
 | Method | Public code | How we run it | State |
 |---|---|---|---|
-| nnU-Net on both scans | yes | the original program | trained (track 3) |
-| Difference Weighting (2024) | yes, Apache-2.0 | the authors' block, compared line by line | **ready to train** |
-| CoactSeg (MICCAI 2023), proposed 2026-12-31 | yes, MIT, github.com/ycwu1997/CoactSeg | the authors' network file unchanged; made for NEW lesions between two scans (brain MRI) | not written yet |
+| nnU-Net on both scans (baseline) | yes | the original program | **done**, results below |
+| Difference Weighting (2024) | yes, Apache-2.0 | the authors' block, compared line by line | training since 2026-12-31, 13:52 (job 8156599), about 21 hours |
+| CoactSeg (MICCAI 2023) | yes, MIT, github.com/ycwu1997/CoactSeg | the authors' network file unchanged; made for NEW lesions between two scans (brain MRI) | **on hold** (data lead, 2026-12-31) |
 | LiFE-Net (2026) | no (the paper promises it, the repository is empty) | re-implemented from the full paper | waits: ask the authors |
 | SimU-Net (2023) | no | re-implemented from the abstract, a follow-up paper and public R2U-Net code | waits: read the full paper, ask the authors |
 | Auto-MBT (2026) | no | all formulas are in the supplement; needs a one-scan tumour finder | waits: matching not written |
@@ -58,6 +64,9 @@ qsub -N hope_abl_eval -hold_jid hope_new_abl experiments/EXP-016_searcher/evalua
 
 
 ## 4. Results
+
+**Comparison, first result, 2026-12-31 (one training each):** recurrence group, FROC mean: EXP-016 0.627 on the test set, nnU-Net 0.437 (difference 0.190, 0.080 to 0.322); validation 0.735 against 0.483 (0.252, 0.149 to 0.292). "Is it back?" AUROC on the test set 0.787 against 0.674 (0.114, −0.061 to 0.342: not proven).
+**But nnU-Net with our memory map finds the recurrences of the test set as well as EXP-016** (0.643; difference 0.016 in its favour, −0.041 to 0.096), not on validation (0.599 against 0.735; −0.136, −0.158 to −0.055). It is clearly worse in "is it back?" (0.537) and over all new tumours of the test set (0.618 against 0.742). So a large part of the gain comes from the memory map, not from the network.
 
 First ablation result, 2026-12-31 (one training each; table `../EXP-016_searcher/results/new_model_first.md`):
 
