@@ -98,10 +98,11 @@ class Up(nn.Module):
 
 
 class Model(nn.Module):
-    def __init__(self):
+    def __init__(self, look=True):
+        """look=False (ablation): the last scan is compared at exactly the same place only, not in the neighbourhood"""
         super().__init__()
         self.encoder = Encoder()
-        self.compare = nn.ModuleList([Compare(WIDTH[1], 1), Compare(WIDTH[2], 2), Compare(WIDTH[3], 1), Compare(WIDTH[4], 0)])
+        self.compare = nn.ModuleList([Compare(w, r if look else 0) for w, r in zip(WIDTH[1:], (1, 2, 1, 0))])
         self.ups = nn.ModuleList([Up(WIDTH[4], WIDTH[3]), Up(WIDTH[3], WIDTH[2]), Up(WIDTH[2], WIDTH[1])])
         self.points = nn.Sequential(Res(WIDTH[1], WIDTH[1]), nn.Conv3d(WIDTH[1], 3, 1))      # new, already there, log radius (mm)
         self.outline = nn.Conv3d(WIDTH[1], 3, 1)                                              # nothing, new, already there

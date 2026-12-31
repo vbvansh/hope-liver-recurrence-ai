@@ -42,7 +42,9 @@ Encoder + decoder, because the answer must say where. Not nnU-Net.
 | 1 | Memory maps of all pairs (`memory_map.py`, `memory.sh`): 385 missing alignments in the histories first | **done 2026-12-30** (jobs 8151963, 8151964): 377 of 385 links aligned; all 2,436 used pairs have a map, 26 with an incomplete history (before: 434), recurrence pairs 3 of 254 (before: 85); 194 recurrence pairs have a place that is gone |
 | 2 | nnU-Net on both scans, trained again on all batches, **with and without the memory map**: the new reference, and the first answer to question 1 | next |
 | 3 | **New model** (`network.py`, `new_model.py`, 41.6 M weights): practice, then training on all new tumours; with / without map, with / without practice; three seeds each later | code tested in miniature (centres stay on their tumours in 67 of 67 cases after turning and moving; a perfect answer hits 8 of 8 tumours; practice, training, continuing, prediction and scoring run); **GPU smoke test passed 2026-12-30 (job 8152054, A100)**; cache 8152053 complete (2,436 pairs) |
-| 4 | Spot checker trained again; published methods: Difference Weighting, SimU-Net, Auto-MBT, LiFE-Net | in parallel |
+| 4 | **Published methods** as nnU-Net trainers on our pairs (`trainers/nnUNetTrainer_Published.py`, `published.sh`): Difference Weighting (the authors' formula and wiring), SimU-Net and LiFE-Net (rebuilt from the papers, no public code), a one-scan tumour finder for Auto-MBT (its matching follows). Only the network differs from our nnU-Net run | tested (learning step and output sizes); jobs next |
+| 5 | **Ablation:** 2 without map, 3 without practice, 4 map from the last scan only, 5 without looking around, 6 without the last scan | 2 and 3 running; 4 to 6 tested, jobs next |
+| 6 | Spot checker trained again on round 2 | open |
 
 The check of 30 Dec ("step 0": spot checker at the 46 places nobody looked at) is dropped: it was meant to decide whether to build, and that is decided.
 
@@ -58,6 +60,9 @@ qsub -N hope_new_cache -t 1-20 experiments/EXP-016_searcher/cache.sh
 qsub -N hope_new_smoke    -hold_jid hope_new_cache    experiments/EXP-016_searcher/run.sh smoke
 qsub -N hope_new_practice -hold_jid hope_new_smoke    experiments/EXP-016_searcher/run.sh practice
 qsub -N hope_new_train    -hold_jid hope_new_practice -t 1-3 experiments/EXP-016_searcher/run.sh train
+# ablation 4 to 6, and the published methods
+qsub -N hope_new_abl -t 4-6 experiments/EXP-016_searcher/run.sh train
+for m in DiffWeighting SimUNet LiFENet Finder; do qsub -N hope_pub_$m experiments/EXP-016_searcher/published.sh $m; done
 # step 2: datasets 521 (without map) and 522 (with map), nnU-Net on both, one table
 qsub -N hope_r2_prep -hold_jid hope_mem_maps experiments/EXP-016_searcher/prepare.sh
 qsub -N hope_run_nn    -hold_jid hope_r2_prep -l h_rt=48:00:00 -l 'gpu=true,gpu_type=a6000|a40|l40s|rtx6000ada|rtx8000|a100|a100_80|h100' experiments/nnunet_run.sh EXP-016-nnunet     nnUNetResEncUNetMPlans nnUNetTrainer 521
@@ -110,6 +115,7 @@ EXP-017 (where will it come back?) starts from the trained encoder of this exper
 - `memory_map.py`, `memory.sh`: step 1
 - `make_datasets.py`, `prepare.sh`: step 2, the two datasets (all used pair types are trained on, also those whose last scan is clean; EXP-011b used pairs with tumours on both dates only)
 - `network.py`, `new_model.py`, `cache.sh`, `run.sh`: step 3, the new model
+- `trainers/nnUNetTrainer_Published.py`, `published.sh`: step 4, the published methods
 - `evaluate.sh`, `summarise.py`: one table for any number of methods, recurrence first
 - `../EXP-011_longitudinal-new-tumours/recurrence_group.py`, `original_place.py`: groups, local or elsewhere
 

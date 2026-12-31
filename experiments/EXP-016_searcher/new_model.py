@@ -10,7 +10,8 @@
             the liver. Losses: centre points (focal; every tumour counts the same, whatever its size), radius, rough outline. Unsure
             tumours and tumours whose centre lies outside the crop are left out. The last scan and the map are moved by up to 3 mm
             against the new scan (alignment is never perfect); crops are flipped, turned (up to 15 degrees), made smaller or larger
-            (0.85 to 1.15), brighter or darker, and noise is added, all against learning by heart. AdamW, weight decay 0.03. --no-map: the map is empty. --start: encoder from the practice.
+            (0.85 to 1.15), brighter or darker, and noise is added, all against learning by heart. AdamW, weight decay 0.03. --start: encoder from the practice. Ablations: --no-map, --no-gone, --no-last,
+            --no-look (see their help).
             Every 1,000 steps the loss on fixed crops of validation AND of training patients is logged (log.csv): the gap between
             the two shows overfitting. Last weights (moving average) are used; nothing is chosen on validation here.
   predict   whole scans in overlapping windows; peaks of the "new tumour" map = marks with a score; each mark gets the rough outline
@@ -237,10 +238,30 @@ def turn(x, angle=15.0, size=0.15, part=0.7):
     return out
 
 
-def feed(x, no_map):
+def feed(x, off):
+    """off: what is switched off for an ablation (set of "map", "gone", "last"); True / False = without / with the whole map"""
+    off = off if isinstance(off, (set, frozenset)) else {"map"} if off else set()
     m = x[:, 2:3]
     memory = torch.cat([m == 1, m == 2], 1).float()
-    return scale(x[:, :1]), scale(x[:, 1:2]), torch.zeros_like(memory) if no_map else memory
+    if "gone" in off:                                                # only the outlines of the last scan, no older places
+        memory = memory * torch.tensor([1.0, 0.0], device=x.device).view(1, 2, 1, 1, 1)
+    last = scale(x[:, 1:2])
+    return scale(x[:, :1]), torch.zeros_like(last) if "last" in off else last, torch.zeros_like(memory) if "map" in off else memory
+
+
+def switched_off(a):
+    return {k for k in ("map", "gone", "last") if getattr(a, "no_" + k, False)}
+
+
+def new_net(a):
+    """The network of this run; a finished run is always rebuilt from its own settings.json."""
+    f = os.path.join(a.out, "settings.json")
+    if a.what == "predict" and os.path.exists(f):
+        with open(f) as h:
+            s = json.load(h)
+        for k in ("no_map", "no_gone", "no_last", "no_look"):
+            setattr(a, k, s.get(k, "False") == "True")
+    return Model(look=not getattr(a, "no_look", False))
 
 
 # ---------------------------------------------------------------- training
@@ -319,27 +340,27 @@ def train(a, dev):
     S = splits(a)
     if a.limit:
         S = {k: v[: a.limit] for k, v in S.items()}
-    net = Model()
+    net, off = new_net(a), switched_off(a)
     if a.start:
         w = torch.load(os.path.join(a.start, "model.pt"), map_location="cpu", weights_only=True)
         net.encoder.load_state_dict({k[len("encoder."):]: v for k, v in w.items() if k.startswith("encoder.")})
         print("encoder from the practice")
-    print("%.1f million weights; pairs: training %d, validation %d; memory map %s; seed %d" % (
-        sum(p.numel() for p in net.parameters()) / 1e6, len(S["train"]), len(S["val"]), "empty" if a.no_map else "used", a.seed), flush=True)
+    print("%.1f million weights; pairs: training %d, validation %d; switched off: %s; seed %d" % (
+        sum(p.numel() for p in net.parameters()) / 1e6, len(S["train"]), len(S["val"]), ", ".join(sorted(off | ({"look"} if a.no_look else set()))) or "nothing", a.seed), flush=True)
     json.dump({k: str(v) for k, v in vars(a).items()}, open(os.path.join(os.makedirs(a.out, exist_ok=True) or a.out, "settings.json"), "w"), indent=1)
 
     def step_loss(m, x):
         with torch.autocast(dev.type, enabled=False):
             x = turn(x.float())
         g = 1 + 0.1 * torch.randn(len(x), 2, 1, 1, 1, device=x.device)
-        n, l, mem = feed(x, a.no_map)
+        n, l, mem = feed(x, off)
         n = n * g[:, :1] + 0.1 * torch.randn(len(x), 1, 1, 1, 1, device=x.device) + 0.08 * torch.rand(1, device=x.device) * torch.randn_like(n)
         l = l * g[:, 1:] + 0.1 * torch.randn(len(x), 1, 1, 1, 1, device=x.device) + 0.08 * torch.rand(1, device=x.device) * torch.randn_like(l)
         p, r, s = losses(*m(n, l, mem), x)
         return p + 0.5 * r + 0.5 * s
 
     fixed = [Pairs(a.cache, S[k], 7, a.check) for k in ("train", "val")]
-    probe = Model().to(dev).eval()
+    probe = new_net(a).to(dev).eval()
 
     @torch.no_grad()
     def check(m, avg):
@@ -350,7 +371,7 @@ def train(a, dev):
             for x in loader(d, a.batch, min(a.workers, 4)):
                 x = x.to(dev).float()
                 with torch.autocast(dev.type, enabled=dev.type == "cuda"):
-                    y = probe(*feed(x, a.no_map))
+                    y = probe(*feed(x, off))
                 v.append(losses(*y, x)[0].item())
             out.append(float(np.mean(v)))
         return out
@@ -491,7 +512,9 @@ def marks(maps, size, top=60, low=0.01):
 def predict(a, dev):
     import blosc2
     import SimpleITK as sitk
-    net = Model().to(dev).eval()
+    net = new_net(a).to(dev).eval()
+    off = switched_off(a)
+    print("switched off:", ", ".join(sorted(off | ({"look"} if a.no_look else set()))) or "nothing", flush=True)
     net.load_state_dict(torch.load(os.path.join(a.out, "model.pt"), map_location=dev, weights_only=True))
     ids = splits(a)[a.split]
     ids = ids[: a.limit] if a.limit else ids
@@ -500,7 +523,7 @@ def predict(a, dev):
     S, B, t0 = [], [], time.time()
     for n, p in enumerate(ids, 1):
         vol = blosc2.open(os.path.join(a.cache, p + ".b2nd"), mode="r")
-        m, rows = marks(whole(net, vol[:3], a.no_map, dev), vol.shape[1:])
+        m, rows = marks(whole(net, vol[:3], off, dev), vol.shape[1:])
         img = sitk.GetImageFromArray(m)
         r = sitk.ImageFileReader()                                   # only the grid of the scan is read from the label file
         r.SetFileName(os.path.join(maps_dir, p, "lesion_label.nii.gz"))
@@ -528,7 +551,10 @@ def main():
     ap.add_argument("--memory")
     ap.add_argument("--out")
     ap.add_argument("--start", help="folder of a finished practice")
-    ap.add_argument("--no-map", action="store_true")
+    ap.add_argument("--no-map", action="store_true", help="ablation: empty memory map")
+    ap.add_argument("--no-gone", action="store_true", help="ablation: only the outlines of the last scan, no older places")
+    ap.add_argument("--no-last", action="store_true", help="ablation: the last scan itself is not shown")
+    ap.add_argument("--no-look", action="store_true", help="ablation: compare at exactly the same place only")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--steps", type=int, default=60000)
     ap.add_argument("--batch", type=int, default=6)
