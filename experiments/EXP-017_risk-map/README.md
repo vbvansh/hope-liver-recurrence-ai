@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-017 |
 | Owner | data-lead |
-| Status | **ready to run** (code tested 2026-12-31) <!-- planned / running / done / failed / abandoned --> |
+| Status | **first run done 2026-12-31: rule met on training + validation patients; one control still open** <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-30 / – |
 | Parent experiment | EXP-016 (encoder, memory map), EXP-014 (31 % of the new small tumours were already dark one scan earlier) |
 | Data | CancerVerse round 2. Pairs "cancer, clean, cancer again": training 84 pairs (69 patients), validation 11 (10), test 22 (18). Learning first from all training pairs with a new tumour (875 pairs) |
@@ -46,13 +46,24 @@ Always shown: with / without the scan, with / without the memory map; local and 
 Known limits: few patients; EXP-014 found only about 1 in 10 early tumours recognisable; the literature check (is a map of WHERE new for the liver?) must be complete before any claim.
 **Decision by 22 January 2027.**
 
-## 4. Results
+## 4. Results (first run, 2026-12-31; `results/risk_map_first.md`)
 
-–
+| | Training + validation, five-fold, 68 patients | Test, 14 patients |
+|---|---|---|
+| Simple rule, AUROC | 0.758 | 0.718 |
+| Places only (no scan) | 0.780 | 0.715 |
+| Scan only (no memory map) | 0.819 | 0.756 |
+| **Risk map: scan + memory map** | **0.844** | **0.813** |
+| Risk map − rule | **+0.086 (+0.044 to +0.130)** | +0.095 (−0.007 to +0.206) |
+| Returning tumours inside the riskiest 10 % of the liver, rule / risk map | 0.547 / 0.675 (+0.128, +0.059 to +0.194) | 0.436 / 0.658 (+0.222, +0.057 to +0.418) |
+| Elsewhere than the old place, rule / risk map | 0.514 / 0.715 | 0.485 / 0.647 |
 
-## 5. What we learned
+**Rule of section 3: met.** The clean scan shows more than the old place does; the gain is the same size on the test patients, but with 14 patients its AUROC interval just includes 0.
+Five test patients without a known earlier place: scan only 0.417 (no better than guessing).
 
-–
+## 5. What we learned, and the control before any claim
+
+(1) Places of a later recurrence look different on the scan before, also far from the old place. (2) Two harmless-looking reasons must be excluded first: (a) **the last scan was bent onto the new one**, so its shape could give away the later tumour. Control, written before it is run: read the last scan in its ORIGINAL shape and map the places back; the gain over the rule must stay (interval above 0 on training + validation). (b) The tumour may already have been visible and only not outlined (EXP-014: 31 % of the new small tumours were already dark). That would still be useful, but it is early finding, not prediction: show the result without the already dark places.
 
 ## 6. Files and how to run
 
