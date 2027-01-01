@@ -4,8 +4,8 @@
 |---|---|
 | ID | EXP-017a (track 2) |
 | Owner | data-lead (idea: 2026-12-31) |
-| Status | **ready to run** (code tested 2026-12-31) <!-- planned / running / done / failed / abandoned --> |
-| Started / finished | 2026-12-31 / – |
+| Status | **done 2026-12-31: rule met** (job 8157234) <!-- planned / running / done / failed / abandoned --> |
+| Started / finished | 2026-12-31 / 2026-12-31 |
 | Parent experiment | EXP-017 (risk map 0.844 against 0.758 for the simple rule, training + validation patients) |
 | Data | the patients of EXP-016a whose cancer came back, every contrast phase; first learning step: all training pairs with a new tumour |
 | Split evaluated | five-fold over training + validation patients, then the test patients |
@@ -40,9 +40,19 @@ Also shown: only the tumours whose place was NOT already dark on the last scan (
 qsub -N hope_17a -hold_jid hope_coh_build experiments/EXP-017a_risk-map-original-shape/run.sh
 ```
 
-## 5. Results
+## 5. Results (`results/first.md`)
 
-–
+| AUROC (mean per patient) | Training + validation, five-fold, 99 patients | Test, 22 patients |
+|---|---|---|
+| Simple rule "near the original place" | 0.751 | 0.782 |
+| Scan only | 0.819 | 0.786 |
+| **Risk map: scan + memory map** | **0.850** | **0.833** |
+| Risk map − rule | **+0.100 (+0.063 to +0.136)** | +0.051 (−0.032 to +0.128) |
+| Returning tumours inside the riskiest 10 %, rule / risk map | 0.550 / 0.676 (+0.126, +0.078 to +0.183) | 0.506 / 0.643 (+0.137, −0.005 to +0.287) |
+| Elsewhere than the original place, rule / risk map | 0.490 / 0.727 | 0.539 / 0.721 |
+| Only places not already dark, risk map − rule | +0.085 (+0.049 to +0.121) | +0.049 (−0.047 to +0.139) |
+
+**Rule met: the gain of EXP-017 does not come from the bending.** It also stays without the 148 of 879 places that were already dark. On the 22 test patients the difference points the same way but is not proven. Before a claim in the paper: a literature check, labels checked by a doctor.
 
 ## 6. Tests before the first run (2026-12-31)
 

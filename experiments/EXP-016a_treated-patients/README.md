@@ -4,7 +4,7 @@
 |---|---|
 | ID | EXP-016a (track 2) |
 | Owner | data-lead (idea: 2026-12-31) |
-| Status | **ready to run** (code tested 2026-12-31) <!-- planned / running / done / failed / abandoned --> |
+| Status | **running** (smoke test 8157231 passed; 8157232: A, C and EXP-016 done, B training) <!-- planned / running / done / failed / abandoned --> |
 | Started / finished | 2026-12-31 / – |
 | Parent experiment | EXP-016 |
 | Data | CancerVerse. **Treated patients** = liver cancer before + last scan clean. Two groups: a new tumour today (cancer came back, "yes") and still clean today ("no"). Every contrast phase; pairs with a scan without dye or an unreliable alignment are left out |
@@ -26,7 +26,12 @@ A and C start from the same network and take the same number of steps; the only 
 
 ## 3. Patients
 
-Filled in by `cohort.py` after the labels of the extra pairs. Before: 97 patients with a recurrence (69 / 10 / 18). Alignment of the extra pairs (job 8157192): 241 fine, 5 failed, 21 flagged as not reliable.
+| Scan pairs (patients) | Training | Validation | Test |
+|---|---|---|---|
+| Came back | 153 (115), 655 new tumours | 18 (16), 86 | 34 (29), 138 |
+| Did not come back | 248 (93) | 21 (15) | 67 (28) |
+
+**160 patients with a recurrence (before: 97).** Of the 328 extra pairs 245 are used; left out: 34 with a scan without dye, 34 with an unreliable alignment, 4 without any, 11 without a clearly new tumour (`cohort.py`, job 8157226).
 
 ## 4. How to run
 
